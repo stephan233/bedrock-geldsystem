@@ -1,0 +1,12 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:item": {
+    "description": { "identifier": "geld:geldkoffer", "menu_category": { "category": "items" } },
+    "components": {
+      "minecraft:icon": { "textures": { "default": "geld_geldkoffer" } },
+      "minecraft:display_name": { "value": "§6Geldkoffer §7(100.000 $)" },
+      "minecraft:max_stack_size": 64,
+      "minecraft:glint": true
+    }
+  }
+}

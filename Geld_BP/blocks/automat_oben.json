@@ -1,0 +1,95 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:block": {
+    "description": {
+      "identifier": "geld:automat_oben",
+      "states": {
+        "geld:richtung": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    "components": {
+      "minecraft:display_name": "Geldautomat",
+      "minecraft:geometry": "minecraft:geometry.full_block",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "geld_automat_seite_oben",
+          "render_method": "opaque"
+        },
+        "north": {
+          "texture": "geld_automat_oben_front",
+          "render_method": "opaque"
+        },
+        "up": {
+          "texture": "geld_automat_deckel",
+          "render_method": "opaque"
+        },
+        "down": {
+          "texture": "geld_automat_deckel",
+          "render_method": "opaque"
+        }
+      },
+      "minecraft:destructible_by_mining": {
+        "seconds_to_destroy": 2
+      },
+      "minecraft:destructible_by_explosion": false,
+      "minecraft:loot": "loot_tables/leer.json",
+      "minecraft:map_color": "#a0a6ae",
+      "minecraft:light_emission": 6
+    },
+    "permutations": [
+      {
+        "condition": "q.block_state('geld:richtung') == 0",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('geld:richtung') == 1",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              90,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('geld:richtung') == 2",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              180,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('geld:richtung') == 3",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              -90,
+              0
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

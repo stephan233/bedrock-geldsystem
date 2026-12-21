@@ -1,0 +1,23 @@
+{
+  "resource_pack_name": "geldsystem",
+  "texture_name": "atlas.terrain",
+  "padding": 8,
+  "num_mip_levels": 4,
+  "texture_data": {
+    "geld_automat_oben_front": {
+      "textures": "textures/blocks/automat_oben_front"
+    },
+    "geld_automat_unten_front": {
+      "textures": "textures/blocks/automat_unten_front"
+    },
+    "geld_automat_seite": {
+      "textures": "textures/blocks/automat_seite"
+    },
+    "geld_automat_seite_oben": {
+      "textures": "textures/blocks/automat_seite_oben"
+    },
+    "geld_automat_deckel": {
+      "textures": "textures/blocks/automat_deckel"
+    }
+  }
+}

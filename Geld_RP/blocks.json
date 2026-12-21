@@ -1,0 +1,9 @@
+{
+  "format_version": "1.21.40",
+  "geld:automat": {
+    "sound": "metal"
+  },
+  "geld:automat_oben": {
+    "sound": "metal"
+  }
+}

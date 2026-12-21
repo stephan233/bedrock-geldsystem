@@ -1,0 +1,58 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Geldsystem",
+    "description": "Dollar-Konto, Shop, Truhen-Shops, /pay, /swap, Kristall-Gutscheine und Steuern.",
+    "uuid": "95f7436a-da1d-4132-aafd-8580ff76512a",
+    "version": [
+      1,
+      2,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      90
+    ]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "ec7219c5-495f-46a8-bdce-56a2fb3cf1e3",
+      "version": [
+        1,
+        2,
+        0
+      ]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "e05fd386-3365-4c23-b1c0-2d18625d32ab",
+      "version": [
+        1,
+        2,
+        0
+      ],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "cd474672-a59a-427a-a1fc-dbc31a3cb601",
+      "version": [
+        1,
+        2,
+        0
+      ]
+    },
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.1.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "2.0.0"
+    }
+  ]
+}

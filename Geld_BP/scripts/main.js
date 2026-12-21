@@ -1,0 +1,318 @@
+// Geldsystem – Behavior Pack für Minecraft Bedrock (Script API @minecraft/server 2.1.0, server-ui 2.0.0)
+//
+// Spieler:   /bank  /geldanzeige  /geld  /pay <spieler> <betrag>  /shop  /swap <spieler> <preis>  /code <code>  /kasse  /geldhilfe
+// Bank:      /bankverwaltung (Verwaltung, für Admins und Bankbeauftragte)
+// Operator:  /automat  /bankbeauftragter <spieler> <ja|nein>  /sperre|/entsperre <spieler> <teleport|geld|alles>
+//            /geben <spieler> <betrag>  /kristall <spieler> <anzahl>  /steuer <0-100>  /auszahlen <spieler> <betrag>
+// Alle Befehle gehen auch mit Namensraum, z. B. /geld:pay.
+
+import {
+  world,
+  system,
+  Player,
+  ItemStack,
+  ItemLockMode,
+  CommandPermissionLevel,
+  CustomCommandParamType,
+  CustomCommandStatus,
+} from "@minecraft/server";
+import { START_GELD, KRISTALL_WERT, STEUER_MAX } from "./config.js";
+import { CODES } from "./codes.js";
+import { NAMEN } from "./namen.js";
+import {
+  initKonto,
+  stand,
+  buchen,
+  abbuchen,
+  abbuchenBis,
+  fmt,
+  fehler,
+  inventar,
+  gibStack,
+  gibItems,
+  offeneGutschriftenAuszahlen,
+  setze,
+  ladeJson,
+  speichereJson,
+  speichereZahl,
+  geldGesperrt,
+  TAG_SPERRE_GELD,
+  TAG_SPERRE_TP,
+} from "./konto.js";
+import { pruefeSortiment, oeffneShop } from "./shop.js";
+import { initTruhen } from "./truhen.js";
+import { initSteuern, steuersatz, kasse, setzeKasse, K_STEUER } from "./steuern.js";
+import { swap } from "./handel.js";
+import { initHud, schalteHud } from "./hud.js";
+import { initBank, bankMenue, bankLogin, verwaltung, TAG_BEAUFTRAGT } from "./bank.js";
+import { initAutomat, AUTOMAT } from "./automat.js";
+import { istGutschein, einloesenInHand } from "./gutscheine.js";
+import { antraegeLogin } from "./antraege.js";
+
+const KRISTALL = "geld:kristall";
+const SHOP_ITEM = "geld:shop";
+
+// ---------- Spieler ----------
+
+function hatShopItem(p) {
+  const inv = inventar(p);
+  for (let i = 0; i < inv.size; i++) if (inv.getItem(i)?.typeId === SHOP_ITEM) return true;
+  return false;
+}
+
+function gibShopItem(p) {
+  const s = new ItemStack(SHOP_ITEM, 1);
+  s.lockMode = ItemLockMode.inventory; // bleibt im Inventar, kann nicht weggeworfen werden
+  s.keepOnDeath = true;
+  gibStack(p, s);
+}
+
+function spielerKommt(p) {
+  if (p.getDynamicProperty("geld:dabei") !== true) {
+    p.setDynamicProperty("geld:dabei", true);
+    buchen(p, START_GELD);
+    gibShopItem(p);
+    p.sendMessage(
+      `§6Willkommen im Geldsystem!§f Du bekommst §a${fmt(START_GELD)}§f Startgeld.\n` +
+        "§fShop: den §6Geldbeutel§f benutzen oder §e/shop§f. Alle Befehle: §e/geldhilfe"
+    );
+  } else {
+    setze(p, stand(p)); // sorgt dafür, dass der Kontostand angezeigt wird
+  }
+  offeneGutschriftenAuszahlen(p);
+  bankLogin(p);
+  antraegeLogin(p);
+}
+
+// ---------- Befehle ----------
+
+function befehlHilfe(p) {
+  p.sendMessage(
+    [
+      "§6--- Geldsystem ---",
+      "§e/geld §f– dein Kontostand",
+      "§e/pay <spieler> <betrag> §f– Geld überweisen",
+      "§e/shop §f– Shop öffnen (oder Geldbeutel benutzen)",
+      "§e/swap <spieler> <preis> §f– Item in der Hand verkaufen",
+      "§e/code <code> §f– Code einlösen",
+      "§e/kasse §f– Staatskasse und Steuersatz",
+      "§e/geldanzeige §f– Kontoanzeige rechts ein/aus",
+      `§2/bank §f– ${NAMEN.bank}: Konten, Einzahlen, Kredit (Abheben am Geldautomaten)`,
+      "§fKristall benutzen = §a500 $§f, Geldkoffer = §a100.000 $§f (schleichen = ganzer Stapel; am Geldautomaten alle auf einmal)",
+      "§fAnträge (z. B. eigener Geldautomat): Shop → Kaufen → §9Beantragen",
+      "§fTruhen-Shop: Schild an deine Truhe, §ePreis: 10§f draufschreiben",
+      "§7Operatoren: /geben, /kristall, /steuer, /auszahlen, /automat, /bankbeauftragter, /sperre, /entsperre",
+      `§7Admins und Bankbeauftragte: /${NAMEN.verwaltung}`,
+    ].join("\n")
+  );
+}
+
+function befehlGeld(p) {
+  p.sendMessage(`§fDein Kontostand: §a${fmt(stand(p))}`);
+}
+
+function befehlCode(p, roh) {
+  const code = String(roh ?? "").trim().toLowerCase();
+  const betrag = CODES[code];
+  if (betrag === undefined) return fehler(p, "Diesen Code gibt es nicht.");
+  const benutzt = ladeJson(p, "geld:codes", []);
+  if (benutzt.includes(code)) return fehler(p, "Diesen Code hast du schon eingelöst.");
+  benutzt.push(code);
+  speichereJson(p, "geld:codes", benutzt);
+  buchen(p, betrag);
+  p.sendMessage(`§aCode eingelöst: §e+${fmt(betrag)}§a! Kontostand: ${fmt(stand(p))}`);
+}
+
+function einSpieler(p, ziele) {
+  if (!Array.isArray(ziele) || ziele.length === 0) {
+    fehler(p, "Spieler nicht gefunden (muss online sein).");
+    return undefined;
+  }
+  if (ziele.length > 1) {
+    fehler(p, "Bitte genau einen Spieler angeben.");
+    return undefined;
+  }
+  return ziele[0];
+}
+
+function befehlPay(p, ziele, betrag) {
+  const z = einSpieler(p, ziele);
+  if (!z) return;
+  if (z.id === p.id) return fehler(p, "An dich selbst kannst du nichts überweisen.");
+  if (!(betrag > 0)) return fehler(p, "Der Betrag muss mindestens 1 $ sein.");
+  if (!abbuchen(p, betrag)) return fehler(p, `Zu wenig Geld: du hast ${fmt(stand(p))}.`);
+  buchen(z, betrag);
+  p.sendMessage(`§aDu hast ${z.name} §e${fmt(betrag)}§a überwiesen. Kontostand: ${fmt(stand(p))}`);
+  z.sendMessage(`§a${p.name} hat dir §e${fmt(betrag)}§a überwiesen. Kontostand: ${fmt(stand(z))}`);
+}
+
+function befehlGeben(p, ziele, betrag) {
+  if (!Array.isArray(ziele) || ziele.length === 0) return fehler(p, "Spieler nicht gefunden.");
+  if (!betrag) return fehler(p, "Betrag darf nicht 0 sein (negativ = abziehen).");
+  for (const z of ziele) {
+    if (betrag > 0) buchen(z, betrag);
+    else abbuchenBis({ id: z.id, sb: z.scoreboardIdentity?.id }, -betrag);
+    z.sendMessage(`§a${betrag > 0 ? "Du hast" : "Dir wurden"} §e${fmt(Math.abs(betrag))}§a ${betrag > 0 ? "von einem Operator bekommen" : "von einem Operator abgezogen"}. Kontostand: ${fmt(stand(z))}`);
+  }
+  p.sendMessage(`§7${ziele.map((z) => `${z.name}: ${fmt(stand(z))}`).join(", ")}`);
+}
+
+function befehlKristall(p, ziele, anzahl) {
+  if (!Array.isArray(ziele) || ziele.length === 0) return fehler(p, "Spieler nicht gefunden.");
+  if (!(anzahl >= 1 && anzahl <= 640)) return fehler(p, "Anzahl 1–640.");
+  for (const z of ziele) {
+    gibItems(z, KRISTALL, anzahl);
+    z.sendMessage(`§bDu hast ${anzahl} Kristall-Gutschein${anzahl > 1 ? "e" : ""} bekommen! §fBenutzen = §a${fmt(KRISTALL_WERT)}§f pro Kristall.`);
+  }
+  p.sendMessage(`§7${anzahl} Kristall(e) an ${ziele.map((z) => z.name).join(", ")} vergeben.`);
+}
+
+function befehlSteuer(p, betrag) {
+  if (!(betrag >= 0 && betrag <= STEUER_MAX)) return fehler(p, `Steuer muss zwischen 0 und ${STEUER_MAX} $ liegen (0 = aus).`);
+  speichereZahl(K_STEUER, betrag);
+  const text = betrag === 0 ? "§eSteuern abgeschafft." : `§eNeue Steuer: ${fmt(betrag)} pro Minecraft-Tag an die Staatskasse.`;
+  for (const s of world.getAllPlayers()) s.sendMessage(text);
+}
+
+function befehlKasse(p) {
+  const satz = steuersatz();
+  p.sendMessage(`§6Staatskasse: §a${fmt(kasse())}§6 · Steuer: §f${satz > 0 ? fmt(satz) + " pro Tag" : "keine"}`);
+}
+
+function befehlAuszahlen(p, ziele, betrag) {
+  const z = einSpieler(p, ziele);
+  if (!z) return;
+  if (!(betrag > 0)) return fehler(p, "Betrag muss mindestens 1 $ sein.");
+  if (kasse() < betrag) return fehler(p, `In der Staatskasse sind nur ${fmt(kasse())}.`);
+  setzeKasse(kasse() - betrag);
+  buchen(z, betrag);
+  z.sendMessage(`§aDu hast §e${fmt(betrag)}§a aus der Staatskasse bekommen. Kontostand: ${fmt(stand(z))}`);
+  if (z.id !== p.id) p.sendMessage(`§7${fmt(betrag)} an ${z.name} ausgezahlt. Kasse: ${fmt(kasse())}`);
+}
+
+function befehlShop(p) {
+  if (!hatShopItem(p)) gibShopItem(p);
+  oeffneShop(p);
+}
+
+function befehlBeauftragter(p, ziele, jaNein) {
+  if (!Array.isArray(ziele) || ziele.length === 0) return fehler(p, "Spieler nicht gefunden.");
+  const ja = /^(ja|j|an|1)$/i.test(String(jaNein).trim());
+  const nein = /^(nein|n|aus|0)$/i.test(String(jaNein).trim());
+  if (!ja && !nein) return fehler(p, "Zweite Angabe: ja oder nein.");
+  for (const z of ziele) {
+    if (ja) z.addTag(TAG_BEAUFTRAGT);
+    else z.removeTag(TAG_BEAUFTRAGT);
+    z.sendMessage(ja ? `§2${NAMEN.kurz}§f: Du bist jetzt §6Bankbeauftragter§f. Verwaltung mit §e/${NAMEN.verwaltung}` : `§2${NAMEN.kurz}§f: Du bist kein Bankbeauftragter mehr.`);
+  }
+  p.sendMessage(`§7${ziele.map((z) => z.name).join(", ")}: Bankbeauftragter ${ja ? "ja" : "nein"}.`);
+}
+
+function befehlSperre(p, ziele, was, sperren) {
+  if (!Array.isArray(ziele) || ziele.length === 0) return fehler(p, "Spieler nicht gefunden.");
+  const w = String(was).trim().toLowerCase();
+  const tags = w === "teleport" || w === "tp" ? [TAG_SPERRE_TP] : w === "geld" ? [TAG_SPERRE_GELD] : w === "alles" ? [TAG_SPERRE_TP, TAG_SPERRE_GELD] : [];
+  if (tags.length === 0) return fehler(p, "Was sperren? teleport, geld oder alles.");
+  const text = tags.map((t) => (t === TAG_SPERRE_TP ? "Teleportieren" : "Geldsystem")).join(" und ");
+  for (const z of ziele) {
+    for (const t of tags) sperren ? z.addTag(t) : z.removeTag(t);
+    z.sendMessage(sperren ? `§cEin Operator hat dir gesperrt: ${text}.` : `§aEin Operator hat dir wieder erlaubt: ${text}.`);
+  }
+  p.sendMessage(`§7${ziele.map((z) => z.name).join(", ")}: ${text} ${sperren ? "gesperrt" : "entsperrt"}.`);
+}
+
+// Befehls-Callbacks laufen eingeschränkt → eigentliche Arbeit im nächsten Tick.
+function alsSpieler(aktion, gesperrtPruefen = false) {
+  return (origin, ...args) => {
+    const p = origin.sourceEntity;
+    if (!(p instanceof Player)) {
+      return { status: CustomCommandStatus.Failure, message: "Dieser Befehl ist nur für Spieler." };
+    }
+    system.run(() => {
+      try {
+        if (gesperrtPruefen && geldGesperrt(p)) return;
+        aktion(p, ...args);
+      } catch (e) {
+        fehler(p, `Fehler: ${e}`);
+      }
+    });
+    return { status: CustomCommandStatus.Success };
+  };
+}
+
+system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
+  const jeder = { permissionLevel: CommandPermissionLevel.Any, cheatsRequired: false };
+  const op = { permissionLevel: CommandPermissionLevel.GameDirectors, cheatsRequired: false };
+  const T = CustomCommandParamType;
+  const spieler = { name: "spieler", type: T.PlayerSelector };
+  const betrag = { name: "betrag", type: T.Integer };
+
+  const befehle = [
+    [jeder, "geldhilfe", "Alle Befehle des Geldsystems", [], befehlHilfe],
+    [jeder, "geld", "Deinen Kontostand anzeigen", [], befehlGeld],
+    [jeder, "pay", "Einem Spieler Geld überweisen", [spieler, betrag], befehlPay],
+    [jeder, "shop", "Den Shop öffnen", [], befehlShop],
+    [jeder, "swap", "Item in der Hand an einen Spieler verkaufen", [spieler, { name: "preis", type: T.Integer }], (p, z, preis) => {
+      const k = einSpieler(p, z);
+      if (k) swap(p, k, preis);
+    }],
+    [jeder, "code", "Einen Code einlösen", [{ name: "code", type: T.String }], befehlCode],
+    [jeder, "kasse", "Staatskasse und Steuersatz anzeigen", [], befehlKasse],
+    [jeder, "geldanzeige", "Kontoanzeige rechts am Bildschirm ein- oder ausschalten", [], (p) => {
+      p.sendMessage(schalteHud(p) ? "§aKontoanzeige eingeschaltet." : "§7Kontoanzeige ausgeschaltet. Wieder an mit §e/geldanzeige");
+    }],
+    [jeder, "bank", `${NAMEN.bank}: Konten, Einzahlen, Kredit`, [], (p) => bankMenue(p, false)],
+    [jeder, NAMEN.verwaltung, "Bank-Verwaltung (Admins und Bankbeauftragte)", [], verwaltung],
+    [op, "automat", "Operator: Geldautomat zum Aufstellen bekommen", [], (p) => {
+      gibItems(p, AUTOMAT, 1);
+      p.sendMessage(`§2${NAMEN.kurz}§f: Geldautomat bekommen – aufstellen, darüber muss 1 Block frei sein.`);
+    }],
+    [op, "bankbeauftragter", "Operator: Bankbeauftragten ernennen (ja) oder abberufen (nein)", [spieler, { name: "ja_nein", type: T.String }], befehlBeauftragter],
+    [op, "sperre", "Operator: Spieler sperren (teleport, geld oder alles)", [spieler, { name: "was", type: T.String }], (p, z, was) => befehlSperre(p, z, was, true)],
+    [op, "entsperre", "Operator: Sperre aufheben (teleport, geld oder alles)", [spieler, { name: "was", type: T.String }], (p, z, was) => befehlSperre(p, z, was, false)],
+    [op, "geben", "Operator: Geld geben (negativ = abziehen)", [spieler, betrag], befehlGeben],
+    [op, "kristall", "Operator: Kristall-Gutscheine vergeben", [spieler, { name: "anzahl", type: T.Integer }], befehlKristall],
+    [op, "steuer", "Operator: Steuer pro Minecraft-Tag festlegen (0-100, 0 = aus)", [betrag], befehlSteuer],
+    [op, "auszahlen", "Operator: Geld aus der Staatskasse auszahlen", [spieler, betrag], befehlAuszahlen],
+  ];
+
+  for (const b of befehle) {
+    const recht = /** @type {{permissionLevel: CommandPermissionLevel, cheatsRequired: boolean}} */ (b[0]);
+    reg.registerCommand(
+      {
+        permissionLevel: recht.permissionLevel,
+        cheatsRequired: recht.cheatsRequired,
+        name: `geld:${b[1]}`,
+        description: String(b[2]),
+        mandatoryParameters: /** @type {any} */ (b[3]),
+      },
+      alsSpieler(/** @type {any} */ (b[4]), recht === jeder && b[1] !== "geldhilfe" && b[1] !== "geldanzeige")
+    );
+  }
+});
+
+// ---------- Start ----------
+
+system.run(() => {
+  initKonto();
+  pruefeSortiment();
+  initTruhen();
+  initSteuern();
+  initHud();
+  initBank();
+  initAutomat();
+
+  world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
+    if (initialSpawn) spielerKommt(player);
+  });
+
+  world.afterEvents.itemUse.subscribe(({ source: p, itemStack }) => {
+    if (!(p instanceof Player)) return;
+    if ((istGutschein(itemStack.typeId) || itemStack.typeId === SHOP_ITEM) && geldGesperrt(p)) return;
+    if (istGutschein(itemStack.typeId)) einloesenInHand(p);
+    else if (itemStack.typeId === SHOP_ITEM) oeffneShop(p);
+  });
+
+  // Spieler, die beim Laden des Packs schon online sind (z. B. nach /reload)
+  for (const p of world.getAllPlayers()) spielerKommt(p);
+});

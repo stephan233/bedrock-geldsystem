@@ -1,0 +1,11 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:item": {
+    "description": { "identifier": "geld:shop", "menu_category": { "category": "items" } },
+    "components": {
+      "minecraft:icon": { "textures": { "default": "geld_shop" } },
+      "minecraft:display_name": { "value": "§6Shop §7(benutzen zum Öffnen)" },
+      "minecraft:max_stack_size": 1
+    }
+  }
+}

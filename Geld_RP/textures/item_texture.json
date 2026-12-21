@@ -1,0 +1,15 @@
+{
+  "resource_pack_name": "geldsystem",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "geld_kristall": {
+      "textures": "textures/items/geld_kristall"
+    },
+    "geld_shop": {
+      "textures": "textures/items/geld_shop"
+    },
+    "geld_geldkoffer": {
+      "textures": "textures/items/geld_geldkoffer"
+    }
+  }
+}
