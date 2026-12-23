@@ -95,6 +95,23 @@ export function onlineSpieler(id) {
   return world.getAllPlayers().find((p) => p.id === id);
 }
 
+const K_BEKANNT = "geld:bekannt"; // { <id>: { name, sb } } – jeder, der schon einmal da war
+export function merkeSpieler(r) {
+  const b = ladeJson(world, K_BEKANNT);
+  if (b[r.id]?.name === r.name && b[r.id]?.sb === r.sb) return;
+  b[r.id] = { name: r.name, sb: r.sb };
+  speichereJson(world, K_BEKANNT, b);
+}
+/** Alle bekannten Spieler, auch offline: [{ id, name, sb }] */
+export function bekannteSpieler() {
+  return Object.entries(ladeJson(world, K_BEKANNT))
+    .map(([id, x]) => ({ id, ...x }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Freitext von Spielern: ohne Farbcodes und Zeilenumbrüche, begrenzte Länge. */
+export const saubererText = (v, max) => String(v ?? "").replace(/§./g, "").replace(/\s+/g, " ").trim().slice(0, max);
+
 function identitaet(sbId) {
   if (sbId === undefined) return undefined;
   return obj.getParticipants().find((i) => i.id === sbId);
@@ -219,7 +236,12 @@ const warte = (ticks) => new Promise((res) => system.runTimeout(() => res(undefi
 export async function zeige(form, p) {
   for (let i = 0; i < 40; i++) {
     if (!p.isValid) return undefined;
-    const r = await form.show(p);
+    let r;
+    try {
+      r = await form.show(p);
+    } catch {
+      return undefined; // Spieler hat sich bei offenem Menü ausgeloggt
+    }
     if (r.canceled && r.cancelationReason === FormCancelationReason.UserBusy) {
       await warte(10);
       continue;

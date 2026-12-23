@@ -3,7 +3,7 @@
 // Abbauen und drehen nur Operatoren
 // (schleichen + anklicken). Alle anderen öffnen per Klick das Bankmenü.
 
-import { world, system, BlockPermutation, Player } from "@minecraft/server";
+import { world, system, BlockPermutation, MolangVariableMap, Player } from "@minecraft/server";
 import { istOperator, fehler, gibItems } from "./konto.js";
 import { bankMenue } from "./bank.js";
 import { NAMEN } from "./namen.js";
@@ -27,6 +27,25 @@ function richtungZu(p) {
 function teile(block) {
   if (block.typeId === AUTOMAT) return { unten: block, oben: block.above() };
   return { unten: block.below(), oben: block };
+}
+
+// Wohin die Vorderseite zeigt, je geld:richtung
+const VORNE = [{ x: 0, z: -1 }, { x: -1, z: 0 }, { x: 0, z: 1 }, { x: 1, z: 0 }];
+
+/** Geldscheinbündel fliegen vorn aus dem Automaten (Partikel in Geld_RP/particles). */
+function geldscheine(block) {
+  try {
+    const { unten } = teile(block);
+    if (unten?.typeId !== AUTOMAT) return;
+    const v = VORNE[Number(unten.permutation.getState(/** @type {any} */ ("geld:richtung"))) || 0];
+    const vars = new MolangVariableMap();
+    vars.setFloat("variable.vorne_x", v.x);
+    vars.setFloat("variable.vorne_z", v.z);
+    const { x, y, z } = unten.location;
+    unten.dimension.spawnParticle("geld:geldscheine", { x: x + 0.5 + v.x * 0.6, y: y + 0.3, z: z + 0.5 + v.z * 0.6 }, vars);
+  } catch (e) {
+    console.warn(`[Geldsystem] Geldschein-Partikel: ${e}`); // nur Zierde, das Geld ist schon ausgezahlt
+  }
 }
 
 export function initAutomat() {
@@ -80,7 +99,7 @@ export function initAutomat() {
         if (oben?.typeId === OBEN) setze(oben, OBEN, r);
         return;
       }
-      bankMenue(p, true);
+      bankMenue(p, { geldscheine: () => geldscheine(block) });
     });
   });
 }

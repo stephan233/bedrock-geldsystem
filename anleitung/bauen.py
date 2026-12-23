@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Erzeugt anleitung.html (und mit Argument 'pdf' auch die PDF) für das Geldsystem.
+"""Erzeugt anleitung.html für Spieler und amtstraeger.html für Admins und Ämter, mit Argument 'pdf' auch die PDFs.
 Preise, Startgeld und Kristallwert werden aus Geld_BP/scripts/config.js gelesen.
 
     python3 bauen.py        # nur HTML
-    python3 bauen.py pdf    # HTML + ../Anleitung-Geldsystem.pdf (Chrome headless)
+    python3 bauen.py pdf    # HTML + ../Anleitung-Geldsystem.pdf + ../Anleitung-Amtstraeger.pdf (Chrome headless)
 
 Steht in anleitung/servername.txt ein Name, erscheint er in Kopf- und Fußzeile.
 """
@@ -14,7 +14,6 @@ from pathlib import Path
 
 HIER = Path(__file__).resolve().parent
 CONFIG = HIER.parent / "Geld_BP/scripts/config.js"
-HTML = HIER / "anleitung.html"
 PDF = HIER.parent / "Anleitung-Geldsystem.pdf"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
@@ -24,45 +23,38 @@ SERVER = SERVERDATEI.read_text(encoding="utf-8").strip() if SERVERDATEI.exists()
 zahl = lambda name: int(re.search(rf"{name}\s*=\s*(\d+)", src).group(1))
 START, KRISTALL, STEUER_MAX = zahl("START_GELD"), zahl("KRISTALL_WERT"), zahl("STEUER_MAX")
 KOFFER = zahl("GELDKOFFER_WERT")
+BUENDEL, GBOERSE, SACK = zahl("GELDBUENDEL_WERT"), zahl("GELDBOERSE_WERT"), zahl("GELDSACK_WERT")
 wert = lambda w: int(w) if w.isdigit() else zahl(w)  # Preis als Zahl oder Konstante
 bank_src = src.split("export const BANK")[1].split("};")[0]
 BK = {k: int(v) for k, v in re.findall(r"(\w+):\s*(\d+)", bank_src)}
+
+gericht_src = src.split("export const GERICHT")[1].split("};")[0]
+GE = {k: int(v) for k, v in re.findall(r"(\w+):\s*(\d+)", gericht_src)}
+
+gew_src = src.split("export const GEWERBE")[1].split("};")[0]
+GW = {k: {a: int(b) for a, b in re.findall(r"(\w+): (\d+)", v)} for k, v in re.findall(r"(\w+): \{([^}]*)\}", gew_src)}
 
 NAMEN = dict(re.findall(r'(\w+):\s*"([^"]*)"', (CONFIG.parent / "namen.js").read_text(encoding="utf-8")))
 BANK, KURZ, AUTOMAT = NAMEN["bank"], NAMEN["kurz"], NAMEN["automat"]
 BANKTITEL = BANK if BANK == KURZ else f"{BANK} ({KURZ})"
 
 kategorien = []
-for block in re.split(r"\{\s*name:\s*\"", src.split("export const SHOP")[1].split("export const")[0])[1:]:
-    kname = block.split('"', 1)[0]
-    voll = re.search(r"verkaufVoll:\s*true", block) is not None
-    items = re.findall(r'name:\s*"([^"]+)",\s*preis:\s*(\w+)(,\s*nurKauf:\s*true)?', block)
-    kategorien.append((kname, voll, [(n, wert(p), bool(nk)) for n, p, nk in items]))
-
-verkauf = lambda p, voll=False: p if voll else max(1, p * 5 // 6)
-volle = [k for k, v, _ in kategorien if v]
-regel = "Kaufen = Listenpreis, Verkaufen = 5/6 davon (abgerundet, mindestens 1 $)" + (
-    f"; {', '.join(volle)} verkaufst du zum vollen Preis" if volle else ""
-) + ". Bei „–“ kauft der Shop nichts zurück." 
+for block in re.split(r"\{\s*name:\s*\"", src.split("export const SHOP")[1].split("\n];")[0])[1:]:
+    items = re.findall(r'name:\s*"([^"]+)",\s*preis:\s*(\w+)(?:,\s*vk:\s*(\d+))?', block)
+    kategorien.append((block.split('"', 1)[0], [(n, wert(p), int(vk) if vk else wert(p)) for n, p, vk in items]))
 fmt = lambda n: f"{n:,}".replace(",", ".") + " $"
 
 
-def preistabelle(kname, voll, items):
+def preistabelle(kname, items):
     zeilen = "".join(
-        f"<tr><td>{n}</td><td class='z'>{fmt(p)}</td><td class='z v'>{'–' if nk else fmt(verkauf(p, voll))}</td></tr>" for n, p, nk in items
+        f"<tr><td>{n}</td><td class='z'>{fmt(p)}</td><td class='z v'>{'' if v == p else fmt(v)}</td></tr>" for n, p, v in items
     )
-    return f"<div class='pt'><h3>{kname}</h3><table><tr><th>Item</th><th class='z'>Kaufen</th><th class='z'>Verkaufen</th></tr>{zeilen}</table></div>"
+    return f"<div class='pt'><h3>{kname}</h3><table><tr><th>Item</th><th class='z'>Preis</th><th class='z'>Verkauf</th></tr>{zeilen}</table></div>"
 
 
-# Kategorien auf zwei Spalten verteilen, damit die Preisliste auf eine Seite passt
-spalten, hoehe = ([], []), [0, 0]
-for k, v, i in kategorien:
-    s = 0 if hoehe[0] <= hoehe[1] else 1
-    spalten[s].append(preistabelle(k, v, i))
-    hoehe[s] += len(i) + 3
-preise = "".join(f"<div>{''.join(sp)}</div>" for sp in spalten)
+preise = "".join(preistabelle(*k) for k in kategorien)
 
-html = f"""<!DOCTYPE html>
+KOPF = f"""<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><title>Geldsystem – Anleitung</title>
 <style>
   @page {{ size: A4; margin: 15mm 15mm 13mm; }}
@@ -92,10 +84,11 @@ html = f"""<!DOCTYPE html>
   .z {{ text-align: right; white-space: nowrap; }}
   .v {{ color: #3a7a3a; }}
   .pt h3 {{ margin: 8px 0 3px; font-size: 10.5pt; color: #7a5a12; }}
-  .preise {{ display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }}
-  .preise .pt {{ break-inside: avoid; }}
-  .preise table {{ font-size: 8.8pt; }}
-  .preise td {{ padding: 1.5px 6px; }}
+  .preise {{ columns: 2; column-gap: 16px; }}
+  .preise tr, .preise h3 {{ break-inside: avoid; break-after: auto; }}
+  .preise .pt h3 {{ break-after: avoid; }}
+  .preise table {{ font-size: 8.5pt; }}
+  .preise td {{ padding: 1.2px 6px; }}
   .preise th {{ padding: 3px 6px; }}
   .preise .pt h3 {{ margin: 5px 0 2px; }}
   .seite {{ break-before: page; }}
@@ -103,6 +96,9 @@ html = f"""<!DOCTYPE html>
   .admin h3 {{ margin: 0 0 3px; font-size: 10.3pt; color: #7a5a12; }}
   footer {{ margin-top: 10px; font-size: 8.5pt; color: #888; text-align: center; }}
 </style></head><body>
+"""
+
+html = KOPF + f"""
 
 <header><div><h1>Das Geldsystem</h1><p>Dollar verdienen, kaufen, verkaufen und handeln{f" – auf {SERVER}" if SERVER else ""}</p></div><div class="gross">$</div></header>
 
@@ -115,15 +111,16 @@ html = f"""<!DOCTYPE html>
 <p><b>Geldbeutel benutzen</b> (wie Essen oder Werfen: rechte Maustaste bzw. auf dem Handy tippen und halten) oder <span class="cmd">/shop</span> tippen.
 Dann <b>Kaufen</b> oder <b>Verkaufen</b> wählen, Item aussuchen, Anzahl einstellen – fertig.</p>
 <ul>
-  <li><b>Kaufen</b> kostet den Listenpreis, <b>Verkaufen</b> bringt 5/6 davon (Diamant: kaufen 100 $, verkaufen 83 $). <b>Baublöcke</b> und <b>Spezialitems</b> verkaufst du zum vollen Preis. Die Preisliste steht am Ende dieser Anleitung.</li>
-  <li>Der Geldbeutel bleibt immer bei dir – auch nach dem Tod. Wegwerfen geht nicht.</li>
+  <li><b>Verkaufen</b> bringt genauso viel wie Kaufen kostet. Nur wenige Items bringen weniger, weil man sie billiger selbst bauen kann. Die Preisliste steht am Ende.</li>
+  <li><b>Essen bestellen:</b> fertige Menüs für 50 $ (Steak, Burger, Hähnchenbeine, Lamm, Geburtstagskuchen mit Kerze) oder einzelne Zutaten: Fleisch 10 $, alles andere 6 $. Bei Fleisch wählst du Bio, Freiland oder Massentierhaltung. Zu jeder Menü-Bestellung bekommst du ein Messer (Steinschwert), außer beim Kuchen. Essen kannst du nicht zurückverkaufen.</li>
+  <li>Der Geldbeutel bleibt immer bei dir – auch nach dem Tod. Wegwerfen geht nicht. Fehlt er mal, weil dein Inventar voll war: Mach einen Platz frei, nach ein paar Sekunden ist er da.</li>
 </ul>
 
 <h2><span class="nr">3</span>Geld überweisen und Items verkaufen</h2>
 <div class="zwei">
   <div class="box"><h3>Geld schicken</h3>
     <span class="cmd">/pay Anna 50</span>
-    <p>Anna bekommt 50 $ von deinem Konto. Anna muss online sein; das Spiel schlägt die Namen beim Tippen vor.</p></div>
+    <p>Anna bekommt 50 $ von deinem Konto. Anna muss online sein; das Spiel schlägt die Namen beim Tippen vor. Mit <code>/pay Staatskasse 500</code> zahlst du an den Staat – bestätige dann die Nachfrage.</p></div>
   <div class="box"><h3>Item verkaufen</h3>
     <span class="cmd">/swap Anna 300</span>
     <p>Nimm das Item in die Hand. Anna bekommt ein Fenster <b>Annehmen / Ablehnen</b>. Erst wenn sie annimmt, wechseln Item und Geld – nicht vorher wegpacken!</p></div>
@@ -139,19 +136,22 @@ Dann <b>Kaufen</b> oder <b>Verkaufen</b> wählen, Item aussuchen, Anzahl einstel
 Auffüllen: einfach Truhe öffnen und neue Ware reinlegen. Preis ändern: Schild neu beschreiben.</p>
 <div class="tipp warn"><b>Wichtig:</b> Keinen Trichter unter deine Shop-Truhe stellen – darüber könnten Items verschwinden. Truhen anderer Spieler kannst du nicht zum Shop machen.</div>
 
-<h2 class="seite"><span class="nr">5</span>Kristalle und Geldkoffer</h2>
-<p>Ein <b>Kristall</b> ist <b>{fmt(KRISTALL)}</b> wert, ein <b>Geldkoffer</b> <b>{fmt(KOFFER)}</b>. Kristalle gibt es als Preis bei Minispielen; beide kannst du im Shop
-unter <b>Spezialitems</b> kaufen und zum vollen Preis zurückverkaufen. So kannst du Geld als Gegenstand weitergeben oder in einer Truhe aufbewahren.</p>
+<h2 class="seite"><span class="nr">5</span>Geld zum Anfassen</h2>
+<table>
+  <tr><th>Geldbündel</th><th>Kristall</th><th>Geldbörse</th><th>Geldsack</th><th>Geldkoffer</th></tr>
+  <tr><td>{fmt(BUENDEL)}</td><td>{fmt(KRISTALL)}</td><td>{fmt(GBOERSE)}</td><td>{fmt(SACK)}</td><td>{fmt(KOFFER)}</td></tr>
+</table>
+<p>Alle gibt es im Shop unter <b>Spezialitems</b>. So kannst du Geld als Gegenstand weitergeben oder in einer Truhe aufbewahren. Kristalle gibt es auch als Preis bei Minispielen.</p>
 <ul>
-  <li><b>Einlösen:</b> in die Hand nehmen und benutzen → Bargeld. <b>Beim Schleichen</b> benutzen löst den ganzen Stapel ein. Am <b>Geldautomaten</b> löst „Kristalle/Geldkoffer einlösen“ alle auf einmal ein.</li>
+  <li><b>Einlösen:</b> in die Hand nehmen und benutzen → Bargeld. <b>Beim Schleichen</b> benutzen löst den ganzen Stapel ein. Am <b>Geldautomaten</b> löst „Geld-Items einlösen“ alle auf einmal ein.</li>
   <li><b>Verschenken:</b> Einfach wegwerfen (Taste Q) oder in eine Truhe legen – wer ihn aufhebt, kann ihn einlösen.</li>
 </ul>
 
 <h2><span class="nr">6</span>Codes</h2>
-<p>Manchmal gibt es Codes mit Geschenken. Einlösen mit <span class="cmd">/code &lt;code&gt;</span> – jeden Code kannst du nur einmal benutzen. Den Code bekommst du vom Admin.</p>
+<p>Manchmal gibt es Codes mit Geschenken. Einlösen mit <span class="cmd">/code &lt;code&gt;</span> – jeden Code kannst du nur einmal benutzen, und manche bekommt nur der Schnellste. Den Code bekommst du vom Admin.</p>
 
 <h2><span class="nr">7</span>Steuern und Staatskasse</h2>
-<p>Die Admins können eine Steuer von 1 bis {STEUER_MAX} $ pro Minecraft-Tag festlegen. Wer an einem Tag online war, zahlt sie beim nächsten Tagesanbruch in die
+<p>Die Admins können eine Steuer von bis zu {fmt(STEUER_MAX)} pro Minecraft-Tag festlegen. Wer an einem Tag online war, zahlt sie beim nächsten Tagesanbruch in die
 <b>Staatskasse</b> – nie mehr, als er hat. Aus der Kasse bezahlen die Admins zum Beispiel Preise für Minispiele.</p>
 <div class="bsp"><span class="cmd">/kasse</span><span class="erkl">zeigt, wie viel in der Staatskasse ist und wie hoch die Steuer gerade ist</span></div>
 
@@ -165,16 +165,13 @@ unter <b>Spezialitems</b> kaufen und zum vollen Preis zurückverkaufen. So kanns
   <tr><td><span class="cmd">/code &lt;code&gt;</span></td><td>Code einlösen</td></tr>
   <tr><td><span class="cmd">/kasse</span></td><td>Staatskasse und Steuersatz</td></tr>
   <tr><td><span class="cmd">/bank</span></td><td>{BANK}: Konten, Einzahlen, Kredit</td></tr>
+  <tr><td><span class="cmd">/gericht</span></td><td>deine Gerichtsfälle ansehen, Anklage erheben</td></tr>
+  <tr><td><span class="cmd">/abstimmen</span></td><td>bei der laufenden Abstimmung mitmachen</td></tr>
   <tr><td><span class="cmd">/geldanzeige</span></td><td>Kontoanzeige rechts aus- oder einschalten</td></tr>
   <tr><td><span class="cmd">/geldhilfe</span></td><td>Befehlsübersicht im Spiel</td></tr>
 </table>
 <div class="tipp">Klappt ein Kurzbefehl mal nicht, geht immer die lange Form mit <code>geld:</code> davor, z.&nbsp;B. <code>/geld:pay Anna 50</code>.</div>
 
-<div class="admin"><h3>Nur für Admins (Operatoren)</h3>
-<span class="cmd">/geben &lt;spieler&gt; &lt;betrag&gt;</span> Geld geben (negativ = abziehen, <code>@a</code> = alle) ·
-<span class="cmd">/kristall &lt;spieler&gt; &lt;anzahl&gt;</span> Kristalle vergeben ·
-<span class="cmd">/steuer &lt;0–{STEUER_MAX}&gt;</span> Steuer pro Tag (0 = aus) ·
-<span class="cmd">/auszahlen &lt;spieler&gt; &lt;betrag&gt;</span> aus der Staatskasse zahlen</div>
 
 <h2 class="seite"><span class="nr">9</span>{BANKTITEL}</h2>
 <p>Die <b>{BANK}</b> verwahrt dein Geld auf Konten, zahlt Zinsen und verleiht Geld. Alles läuft über <span class="cmd">/bank</span> oder einen <b>{AUTOMAT}en</b>
@@ -182,40 +179,147 @@ unter <b>Spezialitems</b> kaufen und zum vollen Preis zurückverkaufen. So kanns
 <div class="zwei">
   <div class="box"><h3>Konten</h3>
     <ul>
-      <li>Bis zu <b>{BK["maxKonten"]} Konten</b>, jedes kostet einmalig <b>{fmt(BK["kontoGebuehr"])}</b> (geht an die Staatskasse).</li>
+      <li>Bis zu <b>{BK["maxKonten"]} Konten</b>, jedes kostet einmalig <b>{fmt(BK["kontoGebuehr"])}</b> (geht an die Staatskasse). Ein leeres Konto kannst du wieder löschen.</li>
       <li><b>Eigener Geldautomat</b> für deine Basis: im Shop unter <b>Kaufen → Beantragen</b>. Wird der Antrag erledigt, bekommst du den Automaten und stellst ihn selbst auf.</li>
-      <li><b>Einzahlen</b> geht überall mit <span class="cmd">/bank</span>, <b>Abheben</b> nur am Geldautomaten – höchstens <b>{fmt(BK["maxAbhebenProTag"])}</b> pro Konto und Minecraft-Tag.</li>
+      <li><b>Einzahlen</b> geht überall mit <span class="cmd">/bank</span>, <b>Abheben</b> nur am Geldautomaten – höchstens <b>{fmt(BK["maxAbhebenProTag"])}</b> pro Konto und Minecraft-Tag. Dabei fliegen Geldscheinbündel aus dem Automaten.</li>
       <li><b>Zinsen:</b> {fmt(BK["zinsProHundert"])} je volle 100 $ auf dem Konto, alle {BK["zinsAlleTage"]} Minecraft-Tage, an denen du online warst.</li>
     </ul></div>
   <div class="box"><h3>Kredit</h3>
     <ul>
-      <li>Leih dir bis zu <b>{fmt(BK["maxKredit"])}</b> – ohne Zinsen. Du hast immer nur einen Kredit.</li>
+      <li>Leih dir bis zu <b>{fmt(BK["maxKredit"])}</b>. Die Zinsen (0 bis {BK["kreditzinsMax"]} %) legt die Bank fest; du siehst sie vorher und zahlst sie einmal. Du hast immer nur einen Kredit.</li>
       <li>Zurückzahlen innerhalb von <b>{fmt(BK["kreditFrist"])[:-2]} Minecraft-Tagen</b>, auch in Raten (im Menü „Mein Kredit“).</li>
-      <li>Reicht die Zeit nicht? <b>„Mehr Zeit beantragen“</b> – ein Admin oder Bankbeauftragter entscheidet.</li>
+      <li>Reicht die Zeit nicht? <b>„Mehr Zeit beantragen“</b> – du bekommst Bescheid.</li>
+      <li>Der <b>Bankdirektor</b> kann dir mit Begründung die Bank verweigern. Deinen Kredit kannst du dann trotzdem zurückzahlen.</li>
     </ul></div>
 </div>
 <div class="tipp warn"><b>Achtung:</b> Wer die Frist verpasst, wird <b>gepfändet</b>: dein ganzes Bargeld, alle Konten und alle Items im Inventar,
 die im Shop mehr als {fmt(BK["pfandAb"])} wert sind, gehen an die Bank.</div>
-<div class="admin"><h3>Nur für Admins und Bankbeauftragte</h3>
-<span class="cmd">/{NAMEN["verwaltung"]}</span> Bank-Verwaltung: Bankkonto, Kredite, Fristverlängerungen; unter <b>Anträge</b> jeden Antrag auf „in Bearbeitung“, „später“, „bearbeitet“ oder „abgelehnt“ setzen (der Spieler bekommt Bescheid; „bearbeitet“ bei einem Automaten-Antrag gibt ihm den Automaten). Beim Einloggen siehst du alles Neue. ·
-<span class="cmd">/automat</span> Geldautomat bekommen (Operatoren; schleichen + anklicken dreht ihn) ·
-<span class="cmd">/bankbeauftragter &lt;spieler&gt; ja|nein</span> ernennen/abberufen ·
-<span class="cmd">/sperre &lt;spieler&gt; teleport|geld|alles</span> und <span class="cmd">/entsperre …</span> Spieler sperren</div>
 
-<h2 class="seite"><span class="nr">10</span>Preisliste des Shops</h2>
-<p>{regel}</p>
+<h2><span class="nr">10</span>Berufe und Ränge</h2>
+<p>Neben deinem Namen über dem Kopf steht farbig dein Rang, z.&nbsp;B. <i>Anna | Richter | Holzfäller</i>.</p>
+<p><b>Diese Berufe kannst du kaufen</b> (Shop → Kaufen → Berufe). Du kannst einen haben, ein Wechsel kostet neu:</p>
+<table>
+  <tr><th>Beruf</th><th>Preis</th><th>Bonus sofort beim Abbauen</th></tr>
+  <tr><td><b>Holzfäller</b></td><td>{fmt(GW["holzfaeller"]["preis"])}</td><td>+{fmt(GW["holzfaeller"]["stamm"])} pro Holzstamm (mit dem Verkauf für 9 $ also 16 $)</td></tr>
+  <tr><td><b>Minengräber</b></td><td>{fmt(GW["minengraeber"]["preis"])}</td><td>+{fmt(GW["minengraeber"]["erz"])} pro Erz, +{fmt(GW["minengraeber"]["stein"])} pro Stein (Bruchstein zählt nicht)</td></tr>
+</table>
+<p>Blöcke, die ein Spieler gesetzt hat, bringen keinen Bonus. <b>Diese Ämter vergeben die Operatoren:</b></p>
+<table>
+  <tr><th>Amt</th><th>Aufgabe</th></tr>
+  <tr><td><b>Bankdirektor</b></td><td>leitet die Bank: Kredite, Anträge, kann Spielern mit Begründung die Banknutzung verweigern</td></tr>
+  <tr><td><b>Richter</b></td><td>bearbeitet Anklagen, führt Verhandlungen und fällt Urteile; trägt <b>Perücke</b> und <b>Hammer</b></td></tr>
+  <tr><td><b>Bürgermeister</b></td><td>bearbeitet Anträge und trägt in seiner Amtszeit einen <b>Zylinder</b> (schützt wie ein Diamanthelm und geht nie kaputt)</td></tr>
+  <tr><td><b>Operator</b></td><td>Admin des Servers</td></tr>
+</table>
+
+<h2><span class="nr">11</span>Gericht</h2>
+<p>Hat dir jemand Unrecht getan? Dann kannst du ihn vor Gericht bringen.</p>
+<ol>
+  <li><b>Anklage erheben:</b> im Shop unter <b>Kaufen → Anklage</b>. Grund aufschreiben und Spieler auswählen. Das kostet <b>{fmt(GE["kosten"])}</b> an den Staat – auch wenn die Anklage abgelehnt wird.</li>
+  <li><b>Prüfung:</b> Admins und Richter sehen die Anklage und legen einen Termin fest oder lehnen sie ab. Erst mit dem Termin bekommen alle Beteiligten Ort, Zeit und Grund – auch wer gerade offline ist.</li>
+  <li><b>Verhandlung:</b> Ein Richter eröffnet sie. Das geht nur, wenn Ankläger, alle Angeklagten, der Richter und ein Operator online sind.</li>
+  <li><b>Urteil:</b> Der Richter schlägt es vor, der Operator muss zustimmen. Erst dann gilt es, und alle erfahren davon.</li>
+</ol>
+<div class="zwei">
+  <div class="box"><h3>Recht für den Angeklagten</h3>
+    <p>Der Ankläger zahlt jedem Angeklagten <b>{fmt(GE["entschaedigung"])} Entschädigung</b>.</p></div>
+  <div class="box"><h3>Recht für den Ankläger</h3>
+    <p><b>Verwarnung</b> oder <b>Strafe</b>: Gefängnis, Geldstrafe, Pfändung wertvoller Items oder eine eigene Entscheidung – auch mehreres zusammen.</p></div>
+</div>
+<div class="tipp warn"><b>Gefängnis:</b> höchstens {GE["maxHaft"]} Minuten. Die Zeit läuft nur, während du online bist. Danach kommst du dorthin zurück, wo du vorher warst.</div>
+
+<h2><span class="nr">12</span>Abstimmungen</h2>
+<p>Startet ein Operator eine Abstimmung, öffnet sich bei allen ein Stimmzettel. Später abstimmen: <span class="cmd">/abstimmen</span> oder im Shop. Jeder hat eine Stimme, die Wahl ist geheim, und nur die Operatoren sehen das Ergebnis.</p>
+
+<h2 class="seite"><span class="nr">13</span>Preisliste des Shops</h2>
+<p>Für den <b>Preis</b> kaufst und verkaufst du. Steht rechts ein eigener Betrag, bekommst du beim <b>Verkauf</b> nur diesen.</p>
 <div class="preise">{preise}</div>
 
 <footer>Geldsystem{f" · {SERVER}" if SERVER else ""} · Stand Dezember 2026</footer>
 </body></html>
 """
 
-HTML.write_text(html, encoding="utf-8")
-print(f"HTML: {HTML}")
-if len(sys.argv) > 1 and sys.argv[1] == "pdf":
-    subprocess.run(
-        [CHROME, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", f"--print-to-pdf={PDF}", HTML.as_uri()],
-        check=True,
-        stderr=subprocess.DEVNULL,
-    )
-    print(f"PDF: {PDF}")
+amt = KOPF + f"""
+<header><div><h1>Anleitung für Amtsträger</h1><p>Operatoren, Bürgermeister, Richter und Bankdirektor{f" – {SERVER}" if SERVER else ""}</p></div><div class="gross">§</div></header>
+
+<p>Im Shop-Menü (Geldbeutel) gibt es für euch den Knopf <b>„Klagen und Beantragungen“</b>. Jeder sieht dort nur seinen Bereich:</p>
+<table>
+  <tr><th></th><th>Klagen</th><th>Beantragungen und Kreditfristen</th><th>Bank-Verwaltung</th></tr>
+  <tr><td><b>Operator</b></td><td>ja</td><td>ja</td><td>ja</td></tr>
+  <tr><td><b>Bürgermeister</b></td><td>–</td><td>ja</td><td>–</td></tr>
+  <tr><td><b>Richter</b></td><td>ja</td><td>–</td><td>–</td></tr>
+  <tr><td><b>Bankdirektor</b></td><td>–</td><td>ja</td><td>ja</td></tr>
+</table>
+<p>Neues wird euch gemeldet: sofort im Chat und noch einmal beim Einloggen.</p>
+
+<h2><span class="nr">1</span>Bürgermeister</h2>
+<p>Du bearbeitest Beantragungen: im Shop-Menü oder mit <span class="cmd">/antraege</span>. Der Spieler bekommt bei jeder Änderung Bescheid.</p>
+<ul>
+  <li><b>Als gesehen markieren</b>, <b>In Bearbeitung</b>, <b>Später</b>: Der Antrag bleibt offen.</li>
+  <li><b>Bearbeitet</b>: erledigt. Bei einem Geldautomaten bekommt der Spieler ihn sofort und darf ihn selbst aufstellen.</li>
+  <li><b>Ablehnen</b>: am besten mit Begründung.</li>
+  <li><b>„… Tage mehr für Kredit“</b>: Der Spieler möchte seinen Kredit später zurückzahlen. Genehmigen, ablehnen oder als gesehen markieren.</li>
+</ul>
+<p>In deiner Amtszeit trägst du den <b>Zylinder</b>. Er schützt wie ein Diamanthelm und geht nie kaputt.</p>
+
+<h2><span class="nr">2</span>Bankdirektor</h2>
+<p>Alles unter <span class="cmd">/{NAMEN["verwaltung"]}</span> oder <span class="cmd">/bank</span> → Bank-Verwaltung. Beantragungen bearbeitest du wie der Bürgermeister.</p>
+<ul>
+  <li><b>Kreditzinsen einstellen:</b> 0 bis {BK["kreditzinsMax"]} %, einmalig beim Aufnehmen. Laufende Kredite ändern sich nicht.</li>
+  <li><b>Banknutzung verweigern/erlauben:</b> nur mit Begründung, der Spieler bekommt sie zu lesen. Er kann dann nur noch seinen Kredit zurückzahlen.</li>
+  <li><b>Meldungen anzeigen:</b> was in der Bank passiert ist.</li>
+</ul>
+
+<h2 class="seite"><span class="nr">3</span>Richter</h2>
+<p>Du bekommst <b>Perücke</b> und <b>Hammer</b>. Benutze den Hammer auf einem Tisch oder Block, dann klopft er. Kaputt machen kann er nichts.</p>
+<ol>
+  <li><b>Klage prüfen</b> (Shop-Menü oder <span class="cmd">/gericht</span>): Termin mit Ort und Zeit festlegen oder ablehnen. Erst mit dem Termin erfahren alle Beteiligten davon.</li>
+  <li><b>Eröffnen:</b> <span class="cmd">/gericht eröffnen</span>. Ankläger, alle Angeklagten und ein Operator (nicht du selbst) müssen online sein.</li>
+  <li><b>Beenden:</b> <span class="cmd">/gericht beenden</span>. Du schlägst das Urteil vor, der Operator muss zustimmen. Lehnt er ab, entscheidest du neu. Du kannst auch vertagen.</li>
+</ol>
+<table>
+  <tr><th>Urteil</th><th>Folge</th></tr>
+  <tr><td>Recht für den Angeklagten</td><td>Der Ankläger zahlt jedem Angeklagten {fmt(GE["entschaedigung"])}.</td></tr>
+  <tr><td>Verwarnung</td><td>Alle erfahren davon, sonst passiert nichts.</td></tr>
+  <tr><td>Geldstrafe</td><td>geht an die Staatskasse, erst vom Bargeld, dann von den Konten</td></tr>
+  <tr><td>Gefängnis</td><td>1 bis {GE["maxHaft"]} Minuten, die Zeit läuft nur online</td></tr>
+  <tr><td>Pfändung</td><td>Items im Inventar, die im Shop mehr als {fmt(BK["pfandAb"])} kosten, gehen an die Staatskasse. Truhen bleiben unberührt.</td></tr>
+  <tr><td>Eigene Entscheidung</td><td>frei formuliert, darum kümmert ihr euch selbst</td></tr>
+</table>
+<div class="tipp warn">Einen Fall, an dem du selbst beteiligt bist, darfst du nicht verhandeln.</div>
+
+<h2 class="seite"><span class="nr">4</span>Operatoren</h2>
+<table>
+  <tr><th>Befehl</th><th>Was passiert</th></tr>
+  <tr><td><span class="cmd">/job &lt;spieler&gt; &lt;amt&gt;</span></td><td>Bankdirektor, Richter oder Bürgermeister ernennen, mit <code>Spieler</code> endet das Amt. Einfacher im Shop-Menü: <b>Ämter vergeben</b>, auch für Spieler, die offline sind</td></tr>
+  <tr><td><span class="cmd">/gefaengnis</span></td><td>Gefängnis dort festlegen, wo du stehst; Gefangene freilassen</td></tr>
+  <tr><td><span class="cmd">/gericht</span></td><td>Klagen bearbeiten, Urteilen zustimmen</td></tr>
+  <tr><td><span class="cmd">/abstimmen</span></td><td>Abstimmungen verwalten (auch im Shop-Menü)</td></tr>
+  <tr><td><span class="cmd">/geben &lt;spieler&gt; &lt;betrag&gt;</span></td><td>Geld geben, negativ = abziehen, <code>@a</code> = alle</td></tr>
+  <tr><td><span class="cmd">/kristall &lt;spieler&gt; &lt;anzahl&gt;</span></td><td>Kristalle vergeben</td></tr>
+  <tr><td><span class="cmd">/steuer &lt;0–{STEUER_MAX}&gt;</span></td><td>Steuer pro Minecraft-Tag, 0 = aus. Neue Spieler starten mit nur {fmt(START)}!</td></tr>
+  <tr><td><span class="cmd">/auszahlen &lt;spieler&gt; &lt;betrag&gt;</span></td><td>aus der Staatskasse zahlen</td></tr>
+  <tr><td><span class="cmd">/automat</span></td><td>Geldautomat bekommen; schleichen + anklicken dreht ihn</td></tr>
+  <tr><td><span class="cmd">/bankbeauftragter &lt;spieler&gt; ja|nein</span></td><td>Helfer für die Bank, ohne Rang und ohne Zinsen einzustellen</td></tr>
+  <tr><td><span class="cmd">/sperre &lt;spieler&gt; teleport|geld|alles</span></td><td>Spieler sperren, <span class="cmd">/entsperre …</span> hebt es auf</td></tr>
+</table>
+<h3>Abstimmung starten</h3>
+<p>Shop-Menü → <b>Abstimmungen</b> → <b>Neue Abstimmung</b>: Frage, 2 bis 5 Antworten und Laufzeit in Minuten. Sie endet, wenn alle abgestimmt haben, die gerade online sind, oder wenn die Zeit um ist.
+Du kannst sie auch früher beenden (mit Ergebnis) oder abbrechen (ohne). Das Ergebnis sehen nur Operatoren.</p>
+<div class="tipp">Klappt ein Kurzbefehl nicht, geht immer die lange Form, z.&nbsp;B. <code>/geld:job Anna Richter</code>.</div>
+
+<footer>Geldsystem für Amtsträger{f" · {SERVER}" if SERVER else ""} · Stand Dezember 2026</footer>
+</body></html>
+"""
+
+for name, text, pdf in (("anleitung", html, PDF), ("amtstraeger", amt, HIER.parent / "Anleitung-Amtstraeger.pdf")):
+    datei = HIER / f"{name}.html"
+    datei.write_text(text, encoding="utf-8")
+    print(f"HTML: {datei}")
+    if len(sys.argv) > 1 and sys.argv[1] == "pdf":
+        subprocess.run(
+            [CHROME, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", f"--print-to-pdf={pdf}", datei.as_uri()],
+            check=True,
+            stderr=subprocess.DEVNULL,
+        )
+        print(f"PDF: {pdf}")

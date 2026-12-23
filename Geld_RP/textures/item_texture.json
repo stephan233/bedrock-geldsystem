@@ -10,6 +10,36 @@
     },
     "geld_geldkoffer": {
       "textures": "textures/items/geld_geldkoffer"
+    },
+    "geld_zylinder": {
+      "textures": "textures/items/geld_zylinder"
+    },
+    "geld_geldbuendel": {
+      "textures": "textures/items/geld_geldbuendel"
+    },
+    "geld_geldboerse": {
+      "textures": "textures/items/geld_geldboerse"
+    },
+    "geld_geldsack": {
+      "textures": "textures/items/geld_geldsack"
+    },
+    "geld_peruecke": {
+      "textures": "textures/items/geld_peruecke"
+    },
+    "geld_hammer": {
+      "textures": "textures/items/geld_hammer"
+    },
+    "geld_menue_steak": {
+      "textures": "textures/items/geld_menue_steak"
+    },
+    "geld_menue_burger": {
+      "textures": "textures/items/geld_menue_burger"
+    },
+    "geld_menue_haehnchen": {
+      "textures": "textures/items/geld_menue_haehnchen"
+    },
+    "geld_menue_lamm": {
+      "textures": "textures/items/geld_menue_lamm"
     }
   }
 }

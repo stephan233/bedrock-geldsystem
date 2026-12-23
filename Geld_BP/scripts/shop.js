@@ -1,18 +1,23 @@
-// Server-Shop: Menü zum Kaufen (Listenpreis) und Verkaufen (5/6 des Preises).
+// Server-Shop: Menü zum Kaufen und Verkaufen, dazu die Knöpfe für Essen, Klagen/Beantragungen, Ämter und Abstimmungen.
 
 import { ItemTypes } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 import { SHOP, verkaufspreis } from "./config.js";
 import { beantragenMenue } from "./antraege.js";
-import { stand, abbuchen, buchen, fmt, fehler, gibItems, zaehle, entferne, zeige } from "./konto.js";
+import { anklageErheben } from "./gericht.js";
+import { aemterMenue, berufKaufen } from "./berufe.js";
+import { essenMenue } from "./essen.js";
+import { anzahlEingang, eingangMenue, hatEingang } from "./eingang.js";
+import { abstimmungMenue, darfAbstimmen } from "./abstimmung.js";
+import { stand, abbuchen, buchen, fmt, fehler, gibItems, istOperator, zaehle, entferne, zeige } from "./konto.js";
 
 let kategorien = SHOP;
+const bildVon = (it) => (it.bild ? `textures/${it.bild}` : undefined);
 
 /** Unbekannte Item-IDs (z. B. nach Minecraft-Updates umbenannt) aussortieren statt abzustürzen. */
 export function pruefeSortiment() {
   kategorien = SHOP.map((k) => ({
     name: k.name,
-    verkaufVoll: k.verkaufVoll === true,
     items: k.items.filter((it) => {
       const ok = ItemTypes.get(it.id) !== undefined;
       if (!ok) console.warn(`[Geldsystem] Unbekanntes Item im Shop ausgelassen: ${it.id}`);
@@ -22,32 +27,44 @@ export function pruefeSortiment() {
 }
 
 export async function oeffneShop(p) {
-  const f = new ActionFormData()
-    .title("§lShop")
-    .body(`Dein Kontostand: §a${fmt(stand(p))}\n§7Verkaufen bringt 5/6 des Kaufpreises, Baublöcke und Spezialitems den vollen Preis.`)
-    .button("§2Kaufen")
-    .button("§6Verkaufen");
+  const f = new ActionFormData().title("§lShop").body(`Dein Kontostand: §a${fmt(stand(p))}`);
+  const knoepfe = [];
+  const knopf = (text, tun) => {
+    f.button(text);
+    knoepfe.push(tun);
+  };
+  knopf("§2Kaufen", () => kaufMenue(p));
+  knopf("§6Verkaufen", () => verkaufMenue(p));
+  knopf("§4Essen bestellen", () => essenMenue(p, oeffneShop));
+  if (hatEingang(p)) knopf(`§5Klagen und Beantragungen\n§8${anzahlEingang(p)} offen`, () => eingangMenue(p, oeffneShop));
+  if (istOperator(p)) knopf("§6Ämter vergeben\n§8Bankdirektor, Richter, Bürgermeister", () => aemterMenue(p, oeffneShop));
+  if (istOperator(p)) knopf("§3Abstimmungen", () => abstimmungMenue(p));
+  else if (darfAbstimmen(p)) knopf("§3Jetzt abstimmen", () => abstimmungMenue(p));
   const r = await zeige(f, p);
-  if (!r || r.canceled) return;
-  if (r.selection === 0) return kaufMenue(p);
-  return verkaufMenue(p);
+  if (!r || r.canceled || r.selection === undefined) return;
+  return knoepfe[r.selection]?.();
 }
 
 async function kaufMenue(p) {
   const f = new ActionFormData().title("Kaufen").body(`Kontostand: §a${fmt(stand(p))}`);
+  const extras = [
+    ["§2Berufe\n§8Holzfäller oder Minengräber werden", () => berufKaufen(p, kaufMenue)],
+    ["§9Beantragen\n§8z. B. Geldautomat für deine Basis", () => beantragenMenue(p, kaufMenue)],
+    ["§cAnklage\n§8Einen Spieler vor Gericht bringen", () => anklageErheben(p)],
+    ["§7« Zurück", () => oeffneShop(p)],
+  ];
   for (const k of kategorien) f.button(k.name);
-  f.button("§9Beantragen\n§8z. B. Geldautomat für deine Basis");
-  f.button("§7« Zurück");
+  for (const [text] of extras) f.button(String(text));
   const r = await zeige(f, p);
-  if (!r || r.canceled) return;
-  if (r.selection === kategorien.length) return beantragenMenue(p, kaufMenue);
-  if (r.selection === kategorien.length + 1) return oeffneShop(p);
-  return kaufKategorie(p, kategorien[r.selection]);
+  if (!r || r.canceled || r.selection === undefined) return;
+  if (r.selection < kategorien.length) return kaufKategorie(p, kategorien[r.selection]);
+  const tun = extras[r.selection - kategorien.length]?.[1];
+  if (typeof tun === "function") return tun();
 }
 
 async function kaufKategorie(p, kat) {
   const f = new ActionFormData().title(`Kaufen – ${kat.name}`).body(`Kontostand: §a${fmt(stand(p))}`);
-  for (const it of kat.items) f.button(`${it.name}\n§2${fmt(it.preis)}`);
+  for (const it of kat.items) f.button(`${it.name}\n§2${fmt(it.preis)}${verkaufspreis(it) < it.preis ? ` §8(Verkauf ${fmt(verkaufspreis(it))})` : ""}`, bildVon(it));
   f.button("§7« Zurück");
   const r = await zeige(f, p);
   if (!r || r.canceled) return;
@@ -83,9 +100,8 @@ async function verkaufMenue(p) {
   const angebot = [];
   for (const k of kategorien) {
     for (const it of k.items) {
-      if (it.nurKauf) continue;
       const n = zaehle(p, it.id);
-      if (n > 0) angebot.push({ ...it, hast: n, vp: verkaufspreis(it.preis, k.verkaufVoll) });
+      if (n > 0) angebot.push({ ...it, hast: n, vp: verkaufspreis(it) });
     }
   }
   if (angebot.length === 0) {
@@ -93,7 +109,7 @@ async function verkaufMenue(p) {
     return oeffneShop(p);
   }
   const f = new ActionFormData().title("Verkaufen").body("Was möchtest du verkaufen?");
-  for (const it of angebot) f.button(`${it.name} §8(${it.hast}×)\n§6${fmt(it.vp)} pro Stück`);
+  for (const it of angebot) f.button(`${it.name} §8(${it.hast}×)\n§6${fmt(it.vp)} pro Stück`, bildVon(it));
   f.button("§7« Zurück");
   const r = await zeige(f, p);
   if (!r || r.canceled) return;

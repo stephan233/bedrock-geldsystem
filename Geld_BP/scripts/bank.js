@@ -15,11 +15,12 @@ import { BANK, SHOP, verkaufspreis } from "./config.js";
 import { NAMEN } from "./namen.js";
 import {
   stand, buchen, abbuchen, abbuchenBis, fmt, fehler, zeige, ref, onlineSpieler, istOperator,
-  ladeJson, speichereJson, ladeZahl, speichereZahl, inventar, geldGesperrt,
+  ladeJson, speichereJson, ladeZahl, speichereZahl, inventar, geldGesperrt, merkeSpieler, bekannteSpieler, saubererText,
 } from "./konto.js";
 import { kasse, setzeKasse } from "./steuern.js";
 import { gutscheineZaehlen, alleEinloesen } from "./gutscheine.js";
 import { offeneAntraege, antraegeVerwaltung } from "./antraege.js";
+import { istBankdirektor, istBuergermeister } from "./berufe.js";
 
 export const TAG_BEAUFTRAGT = `${NAMEN.speicher}_beauftragt`;
 const K_BANK = `${NAMEN.speicher}:bank`;
@@ -28,6 +29,8 @@ const K_KREDITE = `${NAMEN.speicher}:kredite`;
 const K_PFAND = `${NAMEN.speicher}:pfand`;
 const K_HINWEISE = `${NAMEN.speicher}:hinweise`;
 const K_MELDUNGEN = `${NAMEN.speicher}:meldungen`;
+const K_VERWEIGERT = `${NAMEN.speicher}:verweigert`; // { <id>: { name, grund, von } }
+const K_KREDITZINS = `${NAMEN.speicher}:kreditzins`; // Prozent, einmalig beim Aufnehmen
 const K_TAG = `${NAMEN.speicher}:tag`;
 const K_GESEHEN = `${NAMEN.speicher}:gesehen`;
 const K_GELESEN = `${NAMEN.speicher}:gelesen`; // Spieler-Eigenschaft: letzte gelesene Meldung
@@ -36,7 +39,7 @@ const B = `§2${BANK.kurz}§r`;
 const heute = () => world.getDay();
 export const bankStand = () => ladeZahl(K_BANK, 0);
 const setzeBank = (n) => speichereZahl(K_BANK, Math.max(0, Math.floor(n)));
-export const istBankler = (p) => istOperator(p) || p.hasTag(TAG_BEAUFTRAGT);
+export const istBankler = (p) => istOperator(p) || p.hasTag(TAG_BEAUFTRAGT) || istBankdirektor(p);
 
 // ---------- Kunden ----------
 
@@ -64,24 +67,29 @@ function alleKundenIds() {
 
 // ---------- Meldungen ----------
 
-export function melde(text) {
+/** Meldung an Admins und Bank; `antrag`: auch an Bürgermeister. */
+export function melde(text, antrag = false) {
   const m = ladeJson(world, K_MELDUNGEN, { n: 0, liste: [] });
   m.n += 1;
   m.liste.push({ n: m.n, t: `§7[Tag ${heute()}]§f ${text}` });
   m.liste = m.liste.slice(-30);
   speichereJson(world, K_MELDUNGEN, m);
   for (const p of world.getAllPlayers()) {
-    if (!istBankler(p)) continue;
+    if (!istBankler(p)) {
+      if (antrag && istBuergermeister(p)) p.sendMessage(`${B} §e${text}`);
+      continue;
+    }
     p.sendMessage(`${B} §e${text}`);
     p.setDynamicProperty(K_GELESEN, m.n);
   }
 }
 
-export function hinweis(id, text) {
+/** Nachricht an einen Spieler; ist er offline, bekommt er sie beim nächsten Einloggen. */
+export function hinweis(id, text, absender = B) {
   const p = onlineSpieler(id);
-  if (p) return p.sendMessage(`${B} ${text}`);
+  if (p) return p.sendMessage(`${absender} ${text}`);
   const h = ladeJson(world, K_HINWEISE);
-  (h[id] ??= []).push(text);
+  (h[id] ??= []).push(absender === B ? text : { absender, text });
   speichereJson(world, K_HINWEISE, h);
 }
 
@@ -93,7 +101,7 @@ const speichereKredite = (k) => speichereJson(world, K_KREDITE, k);
 export function bankLogin(p) {
   const h = ladeJson(world, K_HINWEISE);
   if (h[p.id]) {
-    for (const t of h[p.id]) p.sendMessage(`${B} ${t}`);
+    for (const t of h[p.id]) p.sendMessage(typeof t === "string" ? `${B} ${t}` : `${t.absender} ${t.text}`);
     delete h[p.id];
     speichereJson(world, K_HINWEISE, h);
   }
@@ -121,11 +129,11 @@ function adminInfo(p) {
   const zeilen = [
     `${B} §6--- ${BANK.name}: Lage ---`,
     `§fBank: §a${fmt(bankStand())}§f · Kredite: §e${kr.length}§f (offen ${fmt(kr.reduce((s, x) => s + x.offen, 0))})`,
-    antraege > 0 ? `§eOffene Anträge auf mehr Zeit: ${antraege} – bearbeiten mit §6/${NAMEN.verwaltung}` : "§7Keine offenen Anträge auf mehr Zeit.",
+    antraege > 0 ? `§eOffene Anträge auf mehr Zeit: ${antraege} – bearbeiten mit §6/antraege` : "§7Keine offenen Anträge auf mehr Zeit.",
   ];
   const offen = offeneAntraege();
   if (offen.length > 0) {
-    zeilen.push(`§eOffene Anträge (Beantragen): ${offen.length} – §6/${NAMEN.verwaltung} → Anträge`);
+    zeilen.push(`§eOffene Anträge (Beantragen): ${offen.length} – §6/antraege`);
     for (const a of offen.slice(0, 5)) zeilen.push(`§7- #${a.nr} ${a.name}: ${a.art === "automat" ? "Geldautomat" : a.text}`);
   }
   if (neu.length > 0) zeilen.push("§6Neu seit deinem letzten Besuch:", ...neu.map((x) => x.t));
@@ -210,12 +218,25 @@ function shopWert(typeId) {
   if (!preisliste) {
     preisliste = new Map();
     for (const kat of SHOP)
-      for (const it of kat.items) preisliste.set(it.id, { preis: it.preis, vp: verkaufspreis(it.preis, kat.verkaufVoll) });
+      for (const it of kat.items) preisliste.set(it.id, { preis: it.preis, vp: verkaufspreis(it) });
   }
   return preisliste.get(typeId);
 }
 
-function pfaendeItems(p) {
+/** Zieht bis zu `betrag` ein: erst Bargeld, dann Konten. Gibt zurück, wie viel es war. */
+export function geldEinziehen(r, betrag) {
+  let summe = abbuchenBis(r, betrag);
+  const k = ladeKunde(r.id, r.name);
+  for (const kt of k.konten) {
+    const b = Math.min(kt.stand, betrag - summe);
+    kt.stand -= b;
+    summe += b;
+  }
+  if (k.konten.length > 0) speichereKunde(r.id, k);
+  return summe;
+}
+
+export function pfaendeItems(p) {
   const inv = inventar(p);
   let wert = 0;
   for (let i = 0; i < (inv?.size ?? 0); i++) {
@@ -234,6 +255,10 @@ export function initBank() {
     world.setDynamicProperty(K_INIT, true);
     setzeBank(BANK.startkapital);
   }
+  for (const id of alleKundenIds()) {
+    const k = ladeKunde(id);
+    merkeSpieler({ id, name: k.name, sb: k.sb });
+  }
   system.runInterval(tagesPruefung, 100);
 }
 
@@ -244,17 +269,19 @@ const zahl = (v) => {
   return Number.isInteger(n) ? n : NaN;
 };
 
-/** Hauptmenü. amAutomat = am Geldautomaten (nur dort kann man abheben). */
+/** Hauptmenü. amAutomat = { geldscheine() } am Geldautomaten (nur dort kann man abheben), sonst false. */
 export async function bankMenue(p, amAutomat) {
   if (geldGesperrt(p)) return;
   const k = kundeVon(p);
   speichereKunde(p.id, k);
   const kr = kredite()[p.id];
+  const nein = ladeJson(world, K_VERWEIGERT)[p.id];
   const zeilen = [`Bargeld: §a${fmt(stand(p))}`];
   if (k.konten.length === 0) zeilen.push("§7Du hast noch kein Konto.");
   for (const kt of k.konten) zeilen.push(`§fKonto ${kt.nr}: §a${fmt(kt.stand)}`);
   if (kr) zeilen.push(`§cKredit: ${fmt(kr.offen)} offen, noch ${kr.frist - heute()} Tage`);
-  if (!amAutomat) zeilen.push("§7Abheben geht nur an einem Geldautomaten.");
+  if (nein) zeilen.push(`§cDie Bank verweigert dir die Nutzung: „${nein.grund}“${kr ? " Deinen Kredit kannst du weiter zurückzahlen." : ""}`);
+  else if (!amAutomat) zeilen.push("§7Abheben geht nur an einem Geldautomaten.");
 
   const knoepfe = [];
   const f = new ActionFormData().title(`§2${BANK.name}`).body(zeilen.join("\n"));
@@ -262,15 +289,17 @@ export async function bankMenue(p, amAutomat) {
     f.button(text);
     knoepfe.push(aktion);
   };
-  knopf("Einzahlen", () => einzahlen(p, amAutomat));
-  if (amAutomat) knopf("Abheben", () => abheben(p));
-  if (amAutomat) {
+  if (!nein) knopf("Einzahlen", () => einzahlen(p, amAutomat));
+  if (amAutomat && !nein) knopf("Abheben", () => abheben(p, amAutomat));
+  if (amAutomat && !nein) {
     const g = gutscheineZaehlen(p);
-    if (g.anzahl > 0) knopf(`Kristalle/Geldkoffer einlösen\n§8${g.anzahl} Stück = ${fmt(g.wert)}`, () => alleEinloesen(p));
+    if (g.anzahl > 0) knopf(`Geld-Items einlösen\n§8${g.anzahl} Stück = ${fmt(g.wert)}`, () => alleEinloesen(p));
   }
-  knopf(`Konto eröffnen §8(${fmt(BANK.kontoGebuehr)})`, () => kontoEroeffnen(p, amAutomat));
-  knopf(kr ? "Mein Kredit" : "Kredit aufnehmen", () => kreditMenue(p, amAutomat));
+  if (!nein) knopf(`Konto eröffnen §8(${fmt(BANK.kontoGebuehr)})`, () => kontoEroeffnen(p, amAutomat));
+  if (!nein && k.konten.length > 0) knopf("Konto löschen", () => kontoLoeschen(p, amAutomat));
+  if (!nein || kr) knopf(kr ? "Mein Kredit" : "Kredit aufnehmen", () => kreditMenue(p, amAutomat));
   if (istBankler(p)) knopf("§6Bank-Verwaltung", () => verwaltung(p));
+  if (knoepfe.length === 0) f.button("Schließen");
   const r = await zeige(f, p);
   if (!r || r.canceled || r.selection === undefined) return;
   return knoepfe[r.selection]?.();
@@ -327,8 +356,8 @@ function restHeute(kt) {
   return BANK.maxAbhebenProTag - (kt.abh?.tag === heute() ? kt.abh.summe : 0);
 }
 
-async function abheben(p) {
-  const nr = await kontoWahl(p, "Abheben", true);
+async function abheben(p, amAutomat) {
+  const nr = await kontoWahl(p, "Abheben", amAutomat);
   if (nr === undefined) return;
   let k = kundeVon(p);
   let kt = k.konten.find((x) => x.nr === nr);
@@ -348,6 +377,28 @@ async function abheben(p) {
   speichereKunde(p.id, k);
   buchen(p, b);
   p.sendMessage(`${B} §a${fmt(b)} abgehoben. §fKonto ${nr}: ${fmt(kt.stand)} · Bargeld: ${fmt(stand(p))}`);
+  amAutomat.geldscheine();
+}
+
+async function kontoLoeschen(p, amAutomat) {
+  const nr = await kontoWahl(p, "Konto löschen", amAutomat);
+  if (nr === undefined) return;
+  const leer = (k) => k.konten.find((x) => x.nr === nr)?.stand === 0;
+  if (!leer(kundeVon(p))) return fehler(p, `Auf Konto ${nr} ist noch Geld. Heb es zuerst am Geldautomaten ab.`);
+  const f = new ActionFormData()
+    .title(`§2${BANK.kurz}: Konto löschen`)
+    .body(`Konto ${nr} ist leer. Wirklich löschen?\n§7Die Gebühr von ${fmt(BANK.kontoGebuehr)} gibt es nicht zurück.`)
+    .button("§cLöschen")
+    .button("Abbrechen");
+  const r = await zeige(f, p);
+  if (!r || r.canceled) return;
+  if (r.selection !== 0) return bankMenue(p, amAutomat);
+  const k = kundeVon(p);
+  if (!leer(k)) return fehler(p, `Auf Konto ${nr} ist inzwischen wieder Geld.`);
+  k.konten = k.konten.filter((x) => x.nr !== nr);
+  speichereKunde(p.id, k);
+  p.sendMessage(`${B} §aKonto ${nr} gelöscht.`);
+  return bankMenue(p, amAutomat);
 }
 
 function kontoEroeffnen(p, amAutomat) {
@@ -369,30 +420,32 @@ async function kreditMenue(p, amAutomat) {
   if (!kr) {
     const max = Math.min(BANK.maxKredit, bankStand());
     if (max <= 0) return fehler(p, "Die Bank kann gerade keine Kredite vergeben.");
+    const zins = ladeZahl(K_KREDITZINS, 0);
     const b = await betragAbfragen(
       p,
       "Kredit",
-      `Du kannst bis zu §e${fmt(max)}§f leihen.\nZurückzahlen innerhalb von §e${fmt(BANK.kreditFrist).replace(" $", "")} Minecraft-Tagen§f.\n` +
+      `Du kannst bis zu §e${fmt(max)}§f leihen.\nZurückzahlen innerhalb von §e${fmt(BANK.kreditFrist).replace(" $", "")} Minecraft-Tagen§f.\nZinsen: §e${zins} %§f, einmalig${zins ? ` (für 1.000 $ zahlst du ${fmt(1000 + 10 * zins)} zurück)` : ""}.\n` +
         "§cZahlst du nicht rechtzeitig, pfändet die Bank dein Bargeld, deine Konten und deine wertvollen Items!\n§fWie viel leihen?"
     );
     if (b === undefined) return;
     const alle = kredite();
     if (alle[p.id]) return fehler(p, "Du hast schon einen Kredit.");
+    if (ladeZahl(K_KREDITZINS, 0) !== zins) return fehler(p, "Die Kreditzinsen wurden gerade geändert. Bitte noch einmal ansehen.");
     if (b > Math.min(BANK.maxKredit, bankStand())) return fehler(p, `Höchstens ${fmt(Math.min(BANK.maxKredit, bankStand()))}.`);
     const r = ref(p);
-    alle[p.id] = { name: p.name, sb: r.sb, betrag: b, offen: b, start: heute(), frist: heute() + BANK.kreditFrist, antrag: null };
+    alle[p.id] = { name: p.name, sb: r.sb, betrag: b, zins, offen: b + Math.ceil((b * zins) / 100), start: heute(), frist: heute() + BANK.kreditFrist, antrag: null };
     speichereKredite(alle);
     setzeBank(bankStand() - b);
     buchen(p, b);
-    p.sendMessage(`${B} §aKredit über ${fmt(b)} ausgezahlt.§f Rückzahlung bis Minecraft-Tag ${alle[p.id].frist}.`);
-    melde(`${p.name} hat einen Kredit über ${fmt(b)} aufgenommen.`);
+    p.sendMessage(`${B} §aKredit über ${fmt(b)} ausgezahlt.§f Rückzahlung: ${fmt(alle[p.id].offen)} bis Minecraft-Tag ${alle[p.id].frist}.`);
+    melde(`${p.name} hat einen Kredit über ${fmt(b)} aufgenommen (${zins} % Zinsen).`);
     return;
   }
   const f = new ActionFormData()
     .title(`§2${BANK.kurz}: Mein Kredit`)
     .body(
       [
-        `Geliehen: §e${fmt(kr.betrag)}`,
+        `Geliehen: §e${fmt(kr.betrag)}${kr.zins ? `§7 + ${kr.zins} % Zinsen` : ""}`,
         `§fNoch offen: §c${fmt(kr.offen)}`,
         `§fFrist: Minecraft-Tag ${kr.frist} (noch §e${kr.frist - heute()}§f Tage)`,
         kr.antrag ? `§7Dein Antrag auf ${kr.antrag.tage} Tage mehr wird geprüft.` : "",
@@ -444,14 +497,14 @@ async function mehrZeit(p) {
   if (!alle[p.id]) return;
   alle[p.id].antrag = { tage, grund, am: heute() };
   speichereKredite(alle);
-  p.sendMessage(`${B} §aAntrag auf ${tage} Tage mehr gestellt.§f Ein Admin oder Bankbeauftragter entscheidet.`);
-  melde(`${p.name} beantragt ${tage} Tage mehr für den Kredit (${fmt(alle[p.id].offen)} offen)${grund ? `: „${grund}“` : ""}. §6/${NAMEN.verwaltung}`);
+  p.sendMessage(`${B} §aAntrag auf ${tage} Tage mehr gestellt.§f Du bekommst Bescheid.`);
+  melde(`${p.name} beantragt ${tage} Tage mehr für den Kredit (${fmt(alle[p.id].offen)} offen)${grund ? `: „${grund}“` : ""}. §6/antraege`, true);
 }
 
 // ---------- Verwaltung (Admins und Bankbeauftragte) ----------
 
 export async function verwaltung(p) {
-  if (!istBankler(p)) return fehler(p, "Nur für Admins und Bankbeauftragte.");
+  if (!istBankler(p)) return fehler(p, "Nur für Admins, Bankdirektor und Bankbeauftragte.");
   const alle = kredite();
   const mitAntrag = Object.entries(alle).filter(([, kr]) => kr.antrag);
   const ids = alleKundenIds();
@@ -460,23 +513,77 @@ export async function verwaltung(p) {
   const body = [
     `Konto der Bank: §a${fmt(bankStand())}`,
     `§fKunden: ${ids.length} · Einlagen gesamt: §a${fmt(einlagen)}`,
-    `§fKredite: ${Object.keys(alle).length}`,
+    `§fKredite: ${Object.keys(alle).length} · Zinsen für neue Kredite: §e${ladeZahl(K_KREDITZINS, 0)} %`,
     ...Object.values(alle).map((kr) => `§7- ${kr.name}: ${fmt(kr.offen)} offen, noch ${kr.frist - heute()} Tage${kr.antrag ? " §e(Antrag)" : ""}`),
   ].join("\n");
   const f = new ActionFormData().title(`§6${BANK.kurz}-Verwaltung`).body(body);
   for (const [, kr] of mitAntrag) f.button(`Antrag: ${kr.name}\n§8${kr.antrag.tage} Tage mehr`);
+  const darfZins = istOperator(p) || istBankdirektor(p);
   const offen = offeneAntraege().length;
   f.button(`§9Anträge${offen ? ` §e(${offen} offen)` : ""}`);
+  f.button("§cBanknutzung verweigern/erlauben");
   f.button("Meldungen anzeigen");
+  if (darfZins) f.button("Kreditzinsen einstellen");
   const r = await zeige(f, p);
   if (!r || r.canceled) return;
   if (r.selection === mitAntrag.length) return antraegeVerwaltung(p, verwaltung);
-  if (r.selection === mitAntrag.length + 1) return adminInfo(p);
+  if (r.selection === mitAntrag.length + 1) return nutzungVerweigern(p);
+  if (r.selection === mitAntrag.length + 2) return adminInfo(p);
+  if (r.selection === mitAntrag.length + 3) return kreditzinsEinstellen(p);
   const [id] = mitAntrag[r.selection];
-  return antragEntscheiden(p, id);
+  return kreditAntragEntscheiden(p, id, verwaltung);
 }
 
-async function antragEntscheiden(p, id) {
+async function kreditzinsEinstellen(p) {
+  const f = new ModalFormData()
+    .title("Kreditzinsen")
+    .slider("Zinsen in Prozent, einmalig beim Aufnehmen.\n§7Laufende Kredite ändern sich nicht.", 0, BANK.kreditzinsMax, { defaultValue: ladeZahl(K_KREDITZINS, 0), valueStep: 1 })
+    .submitButton("Speichern");
+  const r = await zeige(f, p);
+  if (!r || r.canceled) return;
+  if (!istOperator(p) && !istBankdirektor(p)) return fehler(p, "Nur für Admins und den Bankdirektor.");
+  const z = Math.min(BANK.kreditzinsMax, Math.max(0, Math.round(Number(r.formValues?.[0] ?? 0))));
+  speichereZahl(K_KREDITZINS, z);
+  p.sendMessage(`${B} §aNeue Kredite kosten jetzt ${z} % Zinsen.`);
+  melde(`${p.name} hat die Kreditzinsen auf ${z} % gesetzt.`);
+}
+
+async function nutzungVerweigern(p) {
+  const liste = bekannteSpieler();
+  const jetzt = ladeJson(world, K_VERWEIGERT);
+  const f = new ActionFormData()
+    .title("§cBanknutzung")
+    .body("Wem willst du die Bank verweigern oder wieder erlauben? Konten und Zinsen bleiben erhalten, Kredite können weiter zurückgezahlt werden.");
+  for (const x of liste) f.button(jetzt[x.id] ? `${x.name}\n§cverweigert – anklicken zum Erlauben` : x.name);
+  f.button("Zurück");
+  const r = await zeige(f, p);
+  if (!r || r.canceled) return;
+  const z = liste[r.selection];
+  if (!z) return verwaltung(p);
+  let grund = "";
+  if (!jetzt[z.id]) {
+    const m = new ModalFormData().title(`§c${z.name}: Bank verweigern`).textField("Begründung (Pflicht)", "z. B. Kredit nie bezahlt").submitButton("Verweigern");
+    const rm = await zeige(m, p);
+    if (!rm || rm.canceled) return;
+    grund = saubererText(rm.formValues?.[0], 150);
+    if (!grund) return fehler(p, "Ohne Begründung geht das nicht.");
+  }
+  const v = ladeJson(world, K_VERWEIGERT);
+  if (grund) v[z.id] = { name: z.name, grund, von: p.name };
+  else delete v[z.id];
+  speichereJson(world, K_VERWEIGERT, v);
+  hinweis(z.id, grund ? `§cDie Bank verweigert dir ab sofort die Nutzung: „${grund}“` : "§aDu darfst die Bank wieder nutzen.");
+  melde(grund ? `${p.name} verweigert ${z.name} die Bank: „${grund}“` : `${p.name} erlaubt ${z.name} die Bank wieder.`);
+}
+
+/** Offene Anträge auf längere Kreditfrist: [{ id, name, tage, gesehen }] */
+export const kreditAntraege = () =>
+  Object.entries(kredite())
+    .filter(([, kr]) => kr.antrag)
+    .map(([id, kr]) => ({ id, name: kr.name, tage: kr.antrag.tage, gesehen: kr.antrag.gesehen }));
+
+/** Rechte prüft der Aufrufer (Bank-Verwaltung oder Beantragungen). */
+export async function kreditAntragEntscheiden(p, id, zurueck) {
   const kr = kredite()[id];
   if (!kr?.antrag) return;
   const f = new ActionFormData()
@@ -487,17 +594,25 @@ async function antragEntscheiden(p, id) {
         `§fFrist bisher: Tag ${kr.frist} (noch ${kr.frist - heute()} Tage)`,
         `§fBeantragt: §e${kr.antrag.tage} Tage mehr§f (am Tag ${kr.antrag.am})`,
         kr.antrag.grund ? `§fBegründung: „${kr.antrag.grund}“` : "§7Keine Begründung.",
+        kr.antrag.gesehen ? `§7Gesehen von ${kr.antrag.gesehen}` : "",
       ].join("\n")
     )
     .button("§2Genehmigen")
     .button("§cAblehnen")
+    .button("§bAls gesehen markieren")
     .button("Zurück");
   const r = await zeige(f, p);
   if (!r || r.canceled) return;
-  if (r.selection === 2) return verwaltung(p);
+  if (r.selection === 3) return zurueck?.(p);
   const alle = kredite();
   const k = alle[id];
   if (!k?.antrag) return fehler(p, "Der Antrag ist schon erledigt.");
+  if (r.selection === 2) {
+    if (!k.antrag.gesehen) hinweis(id, `§bDein Antrag auf ${k.antrag.tage} Tage mehr wurde gesehen und wird geprüft.`);
+    k.antrag.gesehen = p.name;
+    speichereKredite(alle);
+    return zurueck?.(p);
+  }
   const tage = k.antrag.tage;
   if (r.selection === 0) {
     k.frist += tage;
@@ -509,4 +624,5 @@ async function antragEntscheiden(p, id) {
   }
   k.antrag = null;
   speichereKredite(alle);
+  return zurueck?.(p);
 }

@@ -1,0 +1,59 @@
+// Bonus der kaufbaren Berufe direkt beim Abbauen: Holzfäller für Stämme, Minengräber für Erze und Gestein.
+// Nur natürliche Blöcke zählen. Von Spielern gesetzte Stämme, Erze und Steine merkt sich das Pack –
+// sonst könnte man denselben Block immer wieder setzen und abbauen.
+//
+// Speicher (Welt): geld:gesetzt:<Dimension>:<x>:<y>:<z> je 16×16×16-Abschnitt, ein Zeichen pro gesetztem Block
+
+import { world } from "@minecraft/server";
+import { GEWERBE } from "./config.js";
+import { buchen, fmt, TAG_SPERRE_GELD } from "./konto.js";
+import { gewerbeVon } from "./berufe.js";
+
+const GESTEIN = new Set(
+  ["stone", "granite", "diorite", "andesite", "tuff", "calcite", "deepslate", "dripstone_block", "sulfur", "cinnabar", "netherrack", "basalt", "blackstone", "end_stone"].map((x) => `minecraft:${x}`)
+);
+
+function art(typeId) {
+  if (GESTEIN.has(typeId)) return "stein";
+  if (typeId.endsWith("_ore") || typeId === "minecraft:ancient_debris") return "erz";
+  if (typeId === "minecraft:crimson_stem" || typeId === "minecraft:warped_stem") return "stamm";
+  if (typeId.endsWith("_log") && !typeId.startsWith("minecraft:stripped_")) return "stamm";
+  return undefined;
+}
+
+const NULL = 0x100; // Zeichen ab hier: gültig und ohne Sonderbedeutung
+function stelle(block) {
+  const { x, y, z } = block.location;
+  const key = `geld:gesetzt:${block.dimension.id.replace("minecraft:", "")}:${x >> 4}:${y >> 4}:${z >> 4}`;
+  return { key, zeichen: String.fromCharCode(NULL + (x & 15) + (z & 15) * 16 + (y & 15) * 256) };
+}
+
+function merke(block) {
+  const { key, zeichen } = stelle(block);
+  const alt = String(world.getDynamicProperty(key) ?? "");
+  if (!alt.includes(zeichen)) world.setDynamicProperty(key, alt + zeichen);
+}
+
+/** true, wenn der Block von einem Spieler gesetzt war (und vergisst ihn). */
+function warGesetzt(block) {
+  const { key, zeichen } = stelle(block);
+  const alt = world.getDynamicProperty(key);
+  if (typeof alt !== "string" || !alt.includes(zeichen)) return false;
+  world.setDynamicProperty(key, alt.replace(zeichen, "") || undefined);
+  return true;
+}
+
+export function initAbbau() {
+  world.afterEvents.playerPlaceBlock.subscribe(({ block }) => {
+    if (art(block.typeId)) merke(block);
+  });
+  world.afterEvents.playerBreakBlock.subscribe(({ player: p, block, brokenBlockPermutation }) => {
+    const a = art(brokenBlockPermutation.type.id);
+    if (!a || warGesetzt(block)) return;
+    const g = GEWERBE[gewerbeVon(p)];
+    const bonus = g?.[a];
+    if (!bonus || p.getGameMode() === "Creative" || p.hasTag(TAG_SPERRE_GELD)) return;
+    buchen(p, bonus);
+    p.onScreenDisplay.setActionBar(`§a+${fmt(bonus)} §7${g.name}`);
+  });
+}

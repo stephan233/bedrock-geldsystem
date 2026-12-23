@@ -1,4 +1,4 @@
-// Gutscheine (Kristall 500 $, Geldkoffer 100.000 $): benutzen = einlösen,
+// Geld-Items (Geldbündel, Kristall, Geldbörse, Geldsack, Geldkoffer): benutzen = einlösen,
 // am Geldautomaten alle auf einmal einlösen.
 
 import { GUTSCHEINE } from "./config.js";
@@ -53,8 +53,8 @@ export function alleEinloesen(p) {
     wert += s.amount * g.wert;
     inv.setItem(i, undefined);
   }
-  if (wert === 0) return fehler(p, "Du hast keine Kristalle oder Geldkoffer dabei.");
+  if (wert === 0) return fehler(p, "Du hast keine Geld-Items dabei.");
   buchen(p, wert);
   const teile = Object.entries(zaehler).map(([id, n]) => text(GUTSCHEINE[id], n));
-  p.sendMessage(`§b${teile.join(" und ")} eingelöst: §a+${fmt(wert)}§b. Kontostand: ${fmt(stand(p))}`);
+  p.sendMessage(`§b${teile.join(", ")} eingelöst: §a+${fmt(wert)}§b. Kontostand: ${fmt(stand(p))}`);
 }

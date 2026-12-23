@@ -1,5 +1,5 @@
 // Anträge: Spieler beantragen im Kaufmenü z. B. einen Geldautomaten für ihre Basis.
-// Admins und Bankbeauftragte setzen den Status unter /bankverwaltung → Anträge.
+// Admins, Bürgermeister, Bankdirektor und Bankbeauftragte setzen den Status mit /antraege.
 // Wird ein Automaten-Antrag „bearbeitet“, bekommt der Spieler einen Geldautomaten
 // und darf genau einen selbst aufstellen.
 //
@@ -13,13 +13,17 @@ import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 import { BANK } from "./config.js";
 import { NAMEN } from "./namen.js";
 import { fehler, zeige, ladeJson, speichereJson, onlineSpieler, gibItems, geldGesperrt } from "./konto.js";
-import { melde, hinweis, istBankler } from "./bank.js";
+import { melde as meldeBank, hinweis, istBankler, kreditAntraege, kreditAntragEntscheiden } from "./bank.js";
+import { istBuergermeister } from "./berufe.js";
 
 const K_ANTRAEGE = `${NAMEN.speicher}:antraege`;
 const K_FREI = `${NAMEN.speicher}:automatFrei`;
 const K_OFFEN = `${NAMEN.speicher}:automatOffen`;
 const AUTOMAT_ITEM = "geld:automat";
 const B = `§2${BANK.kurz}§r`;
+
+export const darfAntraege = (p) => istBankler(p) || istBuergermeister(p);
+const melde = (text) => meldeBank(text, true);
 
 const ARTEN = [
   { key: "automat", name: "Geldautomat für meine Basis" },
@@ -29,12 +33,13 @@ const artName = (key) => ARTEN.find((a) => a.key === key)?.name ?? key;
 
 const STATUS = {
   offen: "§eneu",
+  gesehen: "§bgesehen",
   in_bearbeitung: "§bin Bearbeitung",
   spaeter: "§7später",
   bearbeitet: "§aerledigt",
   abgelehnt: "§cabgelehnt",
 };
-const istOffen = (a) => a.status === "offen" || a.status === "in_bearbeitung" || a.status === "spaeter";
+const istOffen = (a) => a.status === "offen" || a.status === "gesehen" || a.status === "in_bearbeitung" || a.status === "spaeter";
 
 const laden = () => ladeJson(world, K_ANTRAEGE, { n: 0, liste: [] });
 function speichern(d) {
@@ -46,6 +51,7 @@ function speichern(d) {
 }
 
 export const offeneAntraege = () => laden().liste.filter(istOffen);
+export const anzahlAntraege = () => offeneAntraege().length + kreditAntraege().length;
 const heute = () => world.getDay();
 
 // ---------- Spieler ----------
@@ -59,7 +65,7 @@ export async function beantragenMenue(p, zurueck) {
     : ["§7Du hast noch nichts beantragt."];
   const f = new ActionFormData()
     .title("§9Beantragen")
-    .body(["Anträge gehen an die Admins und Bankbeauftragten.", "", "§6Deine Anträge:", ...zeilen].join("\n"))
+    .body(["Anträge gehen an Admins, Bürgermeister und Bank.", "", "§6Deine Anträge:", ...zeilen].join("\n"))
     .button("§2Neuer Antrag")
     .button("§7« Zurück");
   const r = await zeige(f, p);
@@ -96,26 +102,30 @@ async function neuerAntrag(p) {
   neu.liste.push({ nr: neu.n, id: p.id, name: p.name, art, text, status: "offen", am: heute() });
   speichern(neu);
   p.sendMessage(`${B} §aAntrag #${neu.n} gestellt:§f ${artName(art)}. Du bekommst Bescheid, sobald er bearbeitet ist.`);
-  melde(`Neuer Antrag #${neu.n} von ${p.name}: ${artName(art)}${text ? ` – „${text}“` : ""}. §6/${NAMEN.verwaltung} → Anträge`);
+  melde(`Neuer Antrag #${neu.n} von ${p.name}: ${artName(art)}${text ? ` – „${text}“` : ""}. §6/antraege`);
 }
 
 // ---------- Admins und Bankbeauftragte ----------
 
 export async function antraegeVerwaltung(p, zurueck) {
-  if (!istBankler(p)) return fehler(p, "Nur für Admins und Bankbeauftragte.");
+  if (!darfAntraege(p)) return fehler(p, "Nur für Admins, Bürgermeister, Bankdirektor und Bankbeauftragte.");
   const offen = offeneAntraege();
+  const fristen = kreditAntraege();
   const f = new ActionFormData()
-    .title("§6Anträge")
-    .body(offen.length ? `Offene Anträge: §e${offen.length}` : "§7Keine offenen Anträge.");
+    .title("§6Beantragungen")
+    .body(offen.length + fristen.length ? `Offene Anträge: §e${offen.length + fristen.length}` : "§7Keine offenen Anträge.");
   for (const a of offen) f.button(`#${a.nr} ${a.name}: ${artName(a.art)}\n${STATUS[a.status]}`);
+  for (const x of fristen) f.button(`${x.name}: ${x.tage} Tage mehr für Kredit\n${x.gesehen ? STATUS.gesehen : STATUS.offen}`);
   f.button("§7« Zurück");
   const r = await zeige(f, p);
-  if (!r || r.canceled) return;
-  if (r.selection === offen.length) return zurueck?.(p);
+  if (!r || r.canceled || r.selection === undefined) return;
+  if (r.selection === offen.length + fristen.length) return zurueck?.(p);
+  if (r.selection >= offen.length) return kreditAntragEntscheiden(p, fristen[r.selection - offen.length].id, (q) => antraegeVerwaltung(q, zurueck));
   return antragBearbeiten(p, offen[r.selection].nr, zurueck);
 }
 
 const AKTIONEN = [
+  { status: "gesehen", knopf: "§bAls gesehen markieren" },
   { status: "in_bearbeitung", knopf: "§bIn Bearbeitung" },
   { status: "spaeter", knopf: "§7Später" },
   { status: "bearbeitet", knopf: "§2Bearbeitet (erledigt)" },
@@ -142,6 +152,7 @@ async function antragBearbeiten(p, nr, zurueck) {
   if (!r || r.canceled) return;
   if (r.selection === AKTIONEN.length) return antraegeVerwaltung(p, zurueck);
   const neuStatus = AKTIONEN[r.selection].status;
+  if (neuStatus === "gesehen") return setzeStatus(p, nr, neuStatus, "", zurueck);
 
   const m = new ModalFormData()
     .title(`#${a.nr}: ${STATUS[neuStatus]}`)
@@ -149,8 +160,10 @@ async function antragBearbeiten(p, nr, zurueck) {
     .submitButton("Speichern");
   const rm = await zeige(m, p);
   if (!rm || rm.canceled) return antragBearbeiten(p, nr, zurueck);
-  const notiz = String(rm.formValues?.[0] ?? "").trim().slice(0, 120);
+  return setzeStatus(p, nr, neuStatus, String(rm.formValues?.[0] ?? "").trim().slice(0, 120), zurueck);
+}
 
+function setzeStatus(p, nr, neuStatus, notiz, zurueck) {
   const d = laden();
   const x = d.liste.find((y) => y.nr === nr);
   if (!x || !istOffen(x)) return fehler(p, "Der Antrag ist schon erledigt.");
@@ -189,6 +202,8 @@ function automatUebergeben(p, n) {
 
 /** Beim Einloggen: noch nicht übergebene Automaten aushändigen. */
 export function antraegeLogin(p) {
+  const offen = anzahlAntraege();
+  if (offen > 0 && istBuergermeister(p) && !istBankler(p)) p.sendMessage(`${B} §eOffene Anträge: ${offen} – §6/antraege`);
   const n = ladeJson(world, K_OFFEN)[p.id] ?? 0;
   if (n > 0) {
     zaehlerPlus(K_OFFEN, p.id, -n);

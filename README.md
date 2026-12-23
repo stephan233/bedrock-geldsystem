@@ -8,16 +8,22 @@ Add-on (Behavior Pack + Resource Pack) mit Dollar-Konto, Shop, Truhen-Shops, Ban
 ## Was es kann
 
 - **Konto:** Jeder neue Spieler bekommt 100 $. Der Kontostand steht unter dem Namen und rechts am Bildschirmrand.
-- **Shop:** Kaufen und Verkaufen im Menü, mit dem Geldbeutel oder `/shop`.
+- **Shop:** rund 145 Items kaufen und verkaufen, im Menü mit Bildern, über den Geldbeutel oder `/shop`.
 - **Truhen-Shops:** Ein Schild mit `Preis: 10` an der eigenen Truhe macht daraus einen Laden.
 - **Handel:** Geld überweisen mit `/pay`, das Item in der Hand anbieten mit `/swap`.
-- **Bank:** bis zu 10 Konten pro Spieler, Zinsen, Kredite mit Frist und Pfändung.
+- **Bank:** bis zu 10 Konten pro Spieler, Zinsen, Kredite mit einstellbaren Zinsen, Frist und Pfändung.
 - **Geldautomaten:** 2 Blöcke hohe Automaten zum Einzahlen, Abheben und Einlösen von Gutscheinen.
-- **Kristalle und Geldkoffer:** Geld als Gegenstand (500 $ und 100.000 $).
-- **Anträge:** Spieler beantragen im Shop z. B. einen eigenen Geldautomaten, Admins entscheiden mit `/bankverwaltung`.
+- **Geld als Gegenstand:** Geldbündel (100 $), Kristall (500 $), Geldbörse (10.000 $), Geldsack (50.000 $) und Geldkoffer (100.000 $).
+- **Essen bestellen:** fertige Menüs und Zutaten.
+- **Abstimmungen:** geheime Wahl mit bis zu 5 Antworten, von Operatoren gestartet.
+- **Anträge:** Spieler beantragen im Shop z. B. einen eigenen Geldautomaten, Admins, Bank und Bürgermeister entscheiden mit `/antraege`.
+- **Ämter:** Bankdirektor, Richter (mit Perücke und Hammer) und Bürgermeister (mit Zylinder).
+- **Kaufbare Berufe:** Holzfäller und Minengräber bekommen beim Abbauen einen Bonus. Der Rang steht farbig neben dem Namen über dem Kopf.
+- **Gericht:** Anklage im Shop, Termin, Verhandlung und Urteil, dem ein Operator zustimmen muss: Entschädigung, Verwarnung, Geldstrafe, Pfändung oder Gefängnis.
 - **Steuern, Staatskasse und Einmal-Codes** für Admins.
 
 Ausführlich und zum Weitergeben an Mitspieler: [Anleitung-Geldsystem.pdf](Anleitung-Geldsystem.pdf).
+Für Operatoren und Ämter: [Anleitung-Amtstraeger.pdf](Anleitung-Amtstraeger.pdf).
 
 ## Installation
 
@@ -31,11 +37,11 @@ das Verhaltenspaket **und** das Ressourcenpaket „Geldsystem“ aktivieren.
 1. `Geld_BP` nach `behavior_packs/Geldsystem/` und `Geld_RP` nach `resource_packs/Geldsystem/` kopieren.
 2. In `worlds/<Weltname>/world_behavior_packs.json` eintragen (vorhandene Einträge behalten):
    ```json
-   [ { "pack_id": "95f7436a-da1d-4132-aafd-8580ff76512a", "version": [1, 2, 0] } ]
+   [ { "pack_id": "95f7436a-da1d-4132-aafd-8580ff76512a", "version": [1, 5, 1] } ]
    ```
 3. In `worlds/<Weltname>/world_resource_packs.json` eintragen:
    ```json
-   [ { "pack_id": "cd474672-a59a-427a-a1fc-dbc31a3cb601", "version": [1, 2, 0] } ]
+   [ { "pack_id": "cd474672-a59a-427a-a1fc-dbc31a3cb601", "version": [1, 5, 1] } ]
    ```
 4. In `server.properties` am besten `texturepack-required=true` setzen, damit alle die Kontoanzeige und den Geldautomaten richtig sehen.
 5. Server neu starten.
@@ -46,9 +52,11 @@ das Verhaltenspaket **und** das Ressourcenpaket „Geldsystem“ aktivieren.
 |---|---|
 | `/geld` | Kontostand |
 | `/shop` | Shop öffnen |
-| `/pay <spieler> <betrag>` | Geld überweisen |
+| `/pay <spieler> <betrag>` | Geld überweisen; `/pay Staatskasse <betrag>` zahlt an den Staat |
 | `/swap <spieler> <preis>` | Item in der Hand verkaufen |
 | `/bank` | Konten, Einzahlen, Kredit (Abheben nur am Geldautomaten) |
+| `/gericht` | eigene Fälle ansehen, Anklage erheben |
+| `/abstimmen` | bei der laufenden Abstimmung mitmachen |
 | `/code <code>` | Code einlösen |
 | `/kasse` | Staatskasse und Steuersatz |
 | `/geldanzeige` | Anzeige rechts ein- oder ausblenden |
@@ -60,12 +68,22 @@ das Verhaltenspaket **und** das Ressourcenpaket „Geldsystem“ aktivieren.
 |---|---|
 | `/geben <spieler> <betrag>` | Geld geben, negativ = abziehen |
 | `/kristall <spieler> <anzahl>` | Kristalle vergeben |
-| `/steuer <0-100>` | Steuer pro Minecraft-Tag, 0 = aus |
+| `/steuer <0-10000>` | Steuer pro Minecraft-Tag, 0 = aus |
 | `/auszahlen <spieler> <betrag>` | aus der Staatskasse zahlen |
 | `/automat` | Geldautomat bekommen; schleichen + anklicken dreht ihn |
 | `/bankbeauftragter <spieler> <ja\|nein>` | Bankbeauftragte ernennen oder abberufen |
-| `/bankverwaltung` | Bank-Verwaltung und Anträge (auch für Bankbeauftragte) |
+| `/bankverwaltung` | Bank-Verwaltung und Anträge (auch für Bankdirektor und Bankbeauftragte) |
+| `/job <spieler> <beruf>` | Beruf vergeben: `Bankdirektor`, `Richter`, `Bürgermeister`, `Spieler` (oder im Shop-Menü: Ämter vergeben, auch für Offline-Spieler) |
+| `/gefaengnis` | Gefängnis am eigenen Standort festlegen, Gefangene freilassen |
 | `/sperre <spieler> <teleport\|geld\|alles>` | Spieler sperren, `/entsperre` hebt es auf |
+
+**Für Richter und Bürgermeister:**
+
+| Befehl | Wirkung |
+|---|---|
+| `/gericht eröffnen` | Verhandlung beginnen (auch `eroeffnen`) |
+| `/gericht beenden` | Urteil fällen, ein Operator stimmt zu |
+| `/antraege` | Anträge bearbeiten (auch Admins und Bank) |
 
 Belegt ein anderes Pack denselben Kurznamen, geht immer die lange Form, z. B. `/geld:pay`.
 
@@ -74,7 +92,8 @@ Belegt ein anderes Pack denselben Kurznamen, geht immer die lange Form, z. B. `/
 
 ## Anpassen
 
-- **Preise, Startgeld, Zinsen, Kreditrahmen:** [`Geld_BP/scripts/config.js`](Geld_BP/scripts/config.js)
+- **Preise, Startgeld, Zinsen, Kreditrahmen, Gerichtskosten:** [`Geld_BP/scripts/config.js`](Geld_BP/scripts/config.js)
+- **Verkaufspreise:** Items, die man aus anderen Shop-Items billiger herstellen kann, haben in `config.js` einen niedrigeren Verkaufspreis `vk`. Nach Preisänderungen prüfen, sonst lässt sich endlos Geld machen.
 - **Codes:** [`Geld_BP/scripts/codes.js`](Geld_BP/scripts/codes.js). Ab Werk ist keiner eingetragen. Eigene Codes nicht öffentlich hochladen.
 
 `./bauen.sh` erzeugt danach das Paket in `dist/` und die Anleitung mit den neuen Preisen (macOS, Python 3 und Google Chrome).
@@ -84,6 +103,8 @@ Bei Änderungen am Pack die `version` in beiden Manifesten, in der Abhängigkeit
 
 ## Bekannte Grenzen
 
+- Für den Abbau-Bonus gelten Blöcke, die vor Version 1.5.0 gesetzt wurden, als natürlich. Ebenso gesetzte Blöcke, die ein Kolben verschoben hat.
+- Der Rang steht nur über dem Kopf, nicht im Chat.
 - Die Kontoanzeige ändert `ui/hud_screen.json`. Andere Packs, die dieselbe Datei ändern, können damit kollidieren.
 - Trichter, die schon vor dem Anlegen unter einer Shop-Truhe standen, und Trichter-Loren werden nicht blockiert.
 - Wem eine Truhe gehört, merkt sich das Pack erst ab der Installation.
