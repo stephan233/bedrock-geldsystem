@@ -49,6 +49,60 @@
     },
     "geld_wintermuetze": {
       "textures": "textures/items/geld_wintermuetze"
+    },
+    "geld_menue_doener": {
+      "textures": "textures/items/geld_menue_doener"
+    },
+    "geld_menue_kuerbissuppe": {
+      "textures": "textures/items/geld_menue_kuerbissuppe"
+    },
+    "geld_menue_spiegelei": {
+      "textures": "textures/items/geld_menue_spiegelei"
+    },
+    "geld_menue_nudeln_tomate": {
+      "textures": "textures/items/geld_menue_nudeln_tomate"
+    },
+    "geld_menue_nudeln_pesto": {
+      "textures": "textures/items/geld_menue_nudeln_pesto"
+    },
+    "geld_menue_eisbecher": {
+      "textures": "textures/items/geld_menue_eisbecher"
+    },
+    "geld_menue_sushi": {
+      "textures": "textures/items/geld_menue_sushi"
+    },
+    "geld_menue_pizza": {
+      "textures": "textures/items/geld_menue_pizza"
+    },
+    "geld_menue_schnitzel": {
+      "textures": "textures/items/geld_menue_schnitzel"
+    },
+    "geld_kohla": {
+      "textures": "textures/items/geld_kohla"
+    },
+    "geld_rote_kuh": {
+      "textures": "textures/items/geld_rote_kuh"
+    },
+    "geld_wasser": {
+      "textures": "textures/items/geld_wasser"
+    },
+    "geld_weihnachtsmuetze": {
+      "textures": "textures/items/geld_weihnachtsmuetze"
+    },
+    "geld_weihnachtsjacke": {
+      "textures": "textures/items/geld_weihnachtsjacke"
+    },
+    "geld_weihnachtshose": {
+      "textures": "textures/items/geld_weihnachtshose"
+    },
+    "geld_weihnachtsstiefel": {
+      "textures": "textures/items/geld_weihnachtsstiefel"
+    },
+    "geld_weihnachtsbaum_gross": {
+      "textures": "textures/items/geld_weihnachtsbaum_gross"
+    },
+    "geld_weihnachtsbaum_klein": {
+      "textures": "textures/items/geld_weihnachtsbaum_klein"
     }
   }
 }

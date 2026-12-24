@@ -18,7 +18,7 @@
       },
       "minecraft:max_stack_size": 16,
       "minecraft:food": {
-        "nutrition": 14,
+        "nutrition": 20,
         "saturation_modifier": 0.8,
         "can_always_eat": false
       },

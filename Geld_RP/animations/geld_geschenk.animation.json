@@ -1,0 +1,22 @@
+{
+  "format_version": "1.10.0",
+  "animations": {
+    "animation.geld_geschenk.huepfen": {
+      "loop": true,
+      "bones": {
+        "paket": {
+          "position": [
+            0,
+            "math.abs(math.sin(query.life_time * 220)) * 3",
+            0
+          ],
+          "rotation": [
+            0,
+            "math.sin(query.life_time * 90) * 12",
+            "math.sin(query.life_time * 220) * 4"
+          ]
+        }
+      }
+    }
+  }
+}

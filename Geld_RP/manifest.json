@@ -4,7 +4,7 @@
     "name": "Geldsystem (Grafiken)",
     "description": "Bilder für Kristall-Gutschein und Shop-Beutel.",
     "uuid": "cd474672-a59a-427a-a1fc-dbc31a3cb601",
-    "version": [1, 6, 0],
+    "version": [1, 7, 0],
     "min_engine_version": [
       1,
       21,
@@ -15,7 +15,7 @@
     {
       "type": "resources",
       "uuid": "441031e5-4590-47bc-abc2-49182ac8bd3a",
-      "version": [1, 6, 0]
+      "version": [1, 7, 0]
     }
   ]
 }

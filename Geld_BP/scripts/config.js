@@ -55,6 +55,8 @@ export const SHOP = [
       { id: "minecraft:ender_pearl", name: "Enderperle", preis: 10, bild: "items/ender_pearl" },
       { id: "minecraft:leather", name: "Leder", preis: 3, bild: "items/leather" },
       { id: "geld:kuscheltier", name: "Creeper-Kuscheltier", preis: 50, bild: "items/geld_kuscheltier" },
+      { id: "geld:weihnachtsbaum_klein", name: "Weihnachtsbaum (3 Blöcke)", preis: 100, bild: "items/geld_weihnachtsbaum_klein" },
+      { id: "geld:weihnachtsbaum_gross", name: "Weihnachtsbaum (6 Blöcke)", preis: 250, bild: "items/geld_weihnachtsbaum_gross" },
       { id: "minecraft:ink_sac", name: "Tintensack", preis: 4, bild: "items/dye_powder_black" },
       { id: "minecraft:glow_ink_sac", name: "Leuchttintensack", preis: 6, bild: "items/dye_powder_glow" },
       { id: "minecraft:book", name: "Buch", preis: 6, bild: "items/book_normal" },
@@ -238,14 +240,30 @@ export const GUTSCHEINE = {
 
 // ---------- Essen (Shop → Essen bestellen) ----------
 // Essen kauft der Shop nicht zurück. `fleisch`: Der Spieler wählt die Haltung, sie steht nur im Namen.
+// Alle Gerichte (geld:menue_…) füllen 10 Hungerkeulen und heilen. Zu jedem Menü wählt der Spieler ein Getränk.
 export const ESSEN = {
   haltung: ["Bio", "Freiland", "Massentierhaltung"],
   besteck: "minecraft:stone_sword", // liegt jeder Bestellung eines Menüs bei
+  heilung: { sekunden: 10, stufe: 2 }, // Regeneration nach jedem Gericht
+  getraenke: [
+    { id: "geld:kohla", name: "Kohla", wirkung: "10 Sekunden sehr schnell" },
+    { id: "geld:rote_kuh", name: "Rote Kuh", wirkung: "kurz schweben" },
+    { id: "geld:wasser", name: "Wasser", wirkung: "entfernt schlechte Effekte" },
+  ],
   menues: [
     { id: "geld:menue_steak", name: "Steak mit Ofenkartoffel", preis: 50, fleisch: true, bild: "items/geld_menue_steak" },
     { id: "geld:menue_burger", name: "Burger mit Pommes", preis: 50, fleisch: true, bild: "items/geld_menue_burger" },
     { id: "geld:menue_haehnchen", name: "Hähnchenbeine mit Pommes", preis: 50, fleisch: true, bild: "items/geld_menue_haehnchen" },
     { id: "geld:menue_lamm", name: "Lamm mit Ofenkartoffel", preis: 50, fleisch: true, bild: "items/geld_menue_lamm" },
+    { id: "geld:menue_doener", name: "Döner", preis: 50, fleisch: true, bild: "items/geld_menue_doener" },
+    { id: "geld:menue_schnitzel", name: "Schnitzel mit Pommes", preis: 50, fleisch: true, bild: "items/geld_menue_schnitzel" },
+    { id: "geld:menue_pizza", name: "Pizza", preis: 50, bild: "items/geld_menue_pizza" },
+    { id: "geld:menue_nudeln_tomate", name: "Nudeln mit Tomatensoße", preis: 50, bild: "items/geld_menue_nudeln_tomate" },
+    { id: "geld:menue_nudeln_pesto", name: "Nudeln mit Pesto", preis: 50, bild: "items/geld_menue_nudeln_pesto" },
+    { id: "geld:menue_spiegelei", name: "Spiegelei auf Brot", preis: 50, bild: "items/geld_menue_spiegelei" },
+    { id: "geld:menue_kuerbissuppe", name: "Kürbissuppe", preis: 50, bild: "items/geld_menue_kuerbissuppe" },
+    { id: "geld:menue_sushi", name: "Sushirollen", preis: 50, bild: "items/geld_menue_sushi" },
+    { id: "geld:menue_eisbecher", name: "Eisbecher", preis: 50, bild: "items/geld_menue_eisbecher" },
     { id: "minecraft:cake", dazu: "minecraft:candle", name: "Geburtstagskuchen mit Kerze", preis: 50, bild: "items/cake" },
   ],
   zutaten: [
@@ -258,6 +276,13 @@ export const ESSEN = {
     { id: "minecraft:apple", name: "Apfel", preis: 6, bild: "items/apple" },
     { id: "minecraft:bread", name: "Brot", preis: 6, bild: "items/bread" },
   ],
+};
+
+// ---------- Weihnachten ----------
+export const WEIHNACHT = {
+  maxPreis: 15000, // so viel darf ein Geschenk im Shop höchstens kosten
+  proTag: 1, // Geschenke pro Empfänger und Tag, sonst ließe sich mit Verkaufen endlos Geld machen
+  maxOffen: 10, // nicht ausgepackte Geschenke pro Empfänger
 };
 
 // ---------- Kaufbare Berufe ----------

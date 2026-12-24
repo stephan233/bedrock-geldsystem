@@ -1,0 +1,26 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:item": {
+    "description": {
+      "identifier": "geld:weihnachtsstiefel",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:icon": {
+        "textures": {
+          "default": "geld_weihnachtsstiefel"
+        }
+      },
+      "minecraft:display_name": {
+        "value": "§cStiefel des Weihnachtsmanns"
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:wearable": {
+        "slot": "slot.armor.feet",
+        "protection": 3
+      }
+    }
+  }
+}

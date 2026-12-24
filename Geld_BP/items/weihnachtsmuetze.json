@@ -1,0 +1,26 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:item": {
+    "description": {
+      "identifier": "geld:weihnachtsmuetze",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:icon": {
+        "textures": {
+          "default": "geld_weihnachtsmuetze"
+        }
+      },
+      "minecraft:display_name": {
+        "value": "§cMütze und Bart des Weihnachtsmanns"
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:wearable": {
+        "slot": "slot.armor.head",
+        "protection": 3
+      }
+    }
+  }
+}

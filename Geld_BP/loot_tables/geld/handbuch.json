@@ -14,7 +14,7 @@
               "title": "Das Geldsystem",
               "pages": [
                 "§lDas Geldsystem§r\n\nHier kannst du Geld verdienen, handeln, arbeiten und abstimmen.\n\nDu startest mit 100 $. Dein Kontostand steht rechts am Rand.\n\nAlle Befehle: /geldhilfe",
-                "§lShop§r\n\nBenutze den Geldbeutel oder tippe /shop.\n\nDort kannst du Items kaufen und verkaufen, Essen bestellen und Geldbündel oder Geldkoffer holen.",
+                "§lShop§r\n\nBenutze den Geldbeutel oder tippe /shop.\n\nDort kannst du Items kaufen und verkaufen, Geldbündel oder Geldkoffer holen und Essen bestellen. Zu jedem Menü gibt es ein Getränk mit Wirkung.",
                 "§lGeld schicken§r\n\n/pay Anna 50\nschickt Anna 50 $.\n\n/swap Anna 300\nbietet Anna das Item in deiner Hand für 300 $ an.\n\n/code <Code>\nlöst Geschenk-Codes ein.",
                 "§lTruhen-Shop§r\n\nSchild an deine Truhe, darauf:\nPreis: 10\nAndere kaufen dann bei dir.\n\nAnkaufen: Rahmen an die Truhe, Muster hinein, aufs Schild:\nAnkauf: 5",
                 "§lBank§r\n\n/bank oder Geldautomat anklicken.\n\nKonten mit Zinsen, Einzahlen, Abheben und Kredite. Zahl Kredite pünktlich zurück, sonst wirst du gepfändet!",

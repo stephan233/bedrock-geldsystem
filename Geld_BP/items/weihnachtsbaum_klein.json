@@ -1,0 +1,22 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:item": {
+    "description": {
+      "identifier": "geld:weihnachtsbaum_klein",
+      "menu_category": {
+        "category": "construction"
+      }
+    },
+    "components": {
+      "minecraft:icon": {
+        "textures": {
+          "default": "geld_weihnachtsbaum_klein"
+        }
+      },
+      "minecraft:display_name": {
+        "value": "Weihnachtsbaum (klein)"
+      },
+      "minecraft:max_stack_size": 16
+    }
+  }
+}

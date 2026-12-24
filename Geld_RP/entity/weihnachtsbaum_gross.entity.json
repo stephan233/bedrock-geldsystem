@@ -1,0 +1,21 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "geld:weihnachtsbaum_gross",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/geld_weihnachtsbaum"
+      },
+      "geometry": {
+        "default": "geometry.geld_weihnachtsbaum_gross"
+      },
+      "render_controllers": [
+        "controller.render.geld_baum",
+        "controller.render.geld_baum_licht"
+      ]
+    }
+  }
+}

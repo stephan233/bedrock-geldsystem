@@ -57,6 +57,8 @@ import { abstimmungLogin, abstimmungMenue, initAbstimmung } from "./abstimmung.j
 import { initAbbau } from "./abbau.js";
 import { initGruppentruhe } from "./gruppentruhe.js";
 import { initKuscheltier } from "./kuscheltier.js";
+import { initEssen } from "./essen.js";
+import { initWeihnachten } from "./weihnachten.js";
 import { karteBenutzen } from "./kreditkarte.js";
 import { selbsttest } from "./selbsttest.js";
 import { ActionFormData } from "@minecraft/server-ui";
@@ -317,7 +319,7 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
     [jeder, "antraege", "Anträge bearbeiten (Admins, Bürgermeister, Bank)", [], (p) => antraegeVerwaltung(p)],
     [jeder, "gericht", "Gericht: Fälle ansehen, Verhandlung eröffnen oder beenden", [], befehlGericht, [{ name: "aktion", type: T.String }]],
     [jeder, "abstimmen", "Bei der laufenden Abstimmung mitmachen", [], abstimmungMenue],
-    [op, "job", "Operator: Beruf vergeben (Bankdirektor, Richter, Bürgermeister, Spieler)", [spieler, { name: "beruf", type: T.String }], setzeBeruf],
+    [op, "job", "Operator: Beruf vergeben (Bankdirektor, Richter, Bürgermeister, Weihnachtsmann, Spieler)", [spieler, { name: "beruf", type: T.String }], setzeBeruf],
     [op, "gefaengnis", "Operator: Gefängnis festlegen, Gefangene freilassen", [], gefaengnisMenue],
     [op, "sperre", "Operator: Spieler sperren (teleport, geld oder alles)", [spieler, { name: "was", type: T.String }], (p, z, was) => befehlSperre(p, z, was, true)],
     [op, "entsperre", "Operator: Sperre aufheben (teleport, geld oder alles)", [spieler, { name: "was", type: T.String }], (p, z, was) => befehlSperre(p, z, was, false)],
@@ -368,6 +370,8 @@ system.run(() => {
   initAusstattung();
   initGruppentruhe();
   initKuscheltier();
+  initEssen();
+  initWeihnachten();
 
   world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
     if (initialSpawn) spielerKommt(player);

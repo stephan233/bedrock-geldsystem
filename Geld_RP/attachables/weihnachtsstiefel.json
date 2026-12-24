@@ -1,0 +1,25 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:attachable": {
+    "description": {
+      "identifier": "geld:weihnachtsstiefel",
+      "materials": {
+        "default": "armor",
+        "enchanted": "armor_enchanted"
+      },
+      "textures": {
+        "default": "textures/models/armor/geld_weihnachtsmann",
+        "enchanted": "textures/misc/enchanted_actor_glint"
+      },
+      "geometry": {
+        "default": "geometry.geld_weihnachtsstiefel"
+      },
+      "render_controllers": [
+        "controller.render.armor"
+      ],
+      "scripts": {
+        "parent_setup": "variable.boot_layer_visible = 0.0;"
+      }
+    }
+  }
+}

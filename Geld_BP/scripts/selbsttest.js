@@ -2,6 +2,7 @@
 // abhängen (Gruppentruhe, Buch, Blöcke, Items). Das Ergebnis steht im Log, alles wird wieder aufgeräumt.
 
 import { BlockPermutation, EnchantmentTypes, ItemStack, system, world } from "@minecraft/server";
+import { ESSEN } from "./config.js";
 import { mitLager } from "./gruppentruhe.js";
 
 const GEBIET = "geld_selbsttest";
@@ -24,6 +25,7 @@ export async function selbsttest() {
   try {
     for (let i = 0; i < 40 && !dim.getBlock(ort); i++) await warte(5);
     if (!dim.getBlock(ort)) return log("Gebiet geladen", false);
+    await warte(20); // Wesen und Items erscheinen erst kurz danach zuverlässig
 
     pruefe("Gruppentruhe", () => {
       const schwert = new ItemStack("minecraft:diamond_sword", 1);
@@ -57,12 +59,37 @@ export async function selbsttest() {
       b.setType("minecraft:air");
       return ok || b.typeId;
     });
+    for (const id of ["weihnachtsbaum_gross", "weihnachtsbaum_klein"]) {
+      try {
+        const e = dim.spawnEntity(/** @type {any} */ (`geld:${id}`), ort);
+        e.setProperty("geld:geschenke", true);
+        await warte(3); // Der neue Wert gilt erst ab dem nächsten Tick
+        const wert = e.getProperty("geld:geschenke");
+        log(id, wert === true && new ItemStack(`geld:${id}`, 1).amount === 1, String(wert));
+        e.remove();
+      } catch (e) {
+        log(id, false, String(e));
+      }
+    }
+    pruefe("Geschenk", () => {
+      const e = dim.spawnEntity(/** @type {any} */ ("geld:geschenk"), ort);
+      e.nameTag = "Test";
+      e.teleport({ x: ort.x + 0.5, y: ort.y, z: ort.z });
+      const ok = e.isValid && e.nameTag === "Test" && Math.abs(e.location.x - ort.x - 0.5) < 0.01;
+      e.remove();
+      return ok;
+    });
+    // Die Werte selbst (nutrition …) gibt die Script API für eigene Items nicht heraus
+    pruefe("Gerichte", () => {
+      const fehlt = ESSEN.menues.filter((x) => x.id.startsWith("geld:") && !new ItemStack(x.id).getComponent("minecraft:food"));
+      return fehlt.length === 0 || fehlt.map((x) => x.id).join();
+    });
     pruefe("Rahmen", () => typeof BlockPermutation.resolve("minecraft:frame").getState("facing_direction") === "number");
     pruefe("Bett", () => {
       const p = BlockPermutation.resolve("minecraft:bed");
       return (typeof p.getState("head_piece_bit") === "boolean" && typeof p.getState("direction") === "number") || JSON.stringify(p.getAllStates());
     });
-    for (const id of ["schnurrbart", "kreditkarte", "wintermuetze", "kuscheltier", "zylinder", "peruecke"]) pruefe(id, () => new ItemStack(`geld:${id}`, 1).typeId === `geld:${id}`);
+    for (const id of ["schnurrbart", "kreditkarte", "wintermuetze", "kuscheltier", "zylinder", "peruecke", "weihnachtsmuetze", "weihnachtsjacke", "weihnachtshose", "weihnachtsstiefel", "kohla", "rote_kuh", "wasser"]) pruefe(id, () => new ItemStack(`geld:${id}`, 1).typeId === `geld:${id}`);
   } finally {
     for (const id of ["geld:selbsttest_a", "geld:selbsttest_b"]) world.structureManager.delete(id);
     dim.runCommand(`tickingarea remove ${GEBIET}`);

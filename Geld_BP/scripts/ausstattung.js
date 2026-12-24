@@ -1,11 +1,12 @@
 // Sorgt dafür, dass jeder Spieler immer genau einen Geldbeutel hat und die Ämter ihre Kleidung:
 // Bürgermeister den Zylinder, Richter Perücke und Hammer, Bankdirektor Schnurrbart und Kreditkarte.
+// Der Weihnachtsmann trägt ein ganzes Kostüm.
 // Der Winterdienst (gekaufter Beruf) bekommt die Wintermütze. Wer Amt oder Beruf verliert, verliert auch die Kleidung.
 // Ist das Inventar voll, wird gewartet, bis ein Platz frei ist – nichts fällt auf den Boden.
 
 import { world, system, EquipmentSlot, ItemLockMode, ItemStack, Player } from "@minecraft/server";
 import { inventar } from "./konto.js";
-import { gewerbeVon, istBankdirektor, istBuergermeister, istRichter, zeigeRang } from "./berufe.js";
+import { gewerbeVon, istBankdirektor, istBuergermeister, istRichter, istWeihnachtsmann, zeigeRang } from "./berufe.js";
 
 export const SHOP_ITEM = "geld:shop";
 const ZYLINDER = "geld:zylinder";
@@ -13,10 +14,16 @@ const PERUECKE = "geld:peruecke";
 const HAMMER = "geld:hammer";
 const SCHNURRBART = "geld:schnurrbart";
 const MUETZE = "geld:wintermuetze";
+const KOSTUEM = [
+  ["geld:weihnachtsmuetze", EquipmentSlot.Head],
+  ["geld:weihnachtsjacke", EquipmentSlot.Chest],
+  ["geld:weihnachtshose", EquipmentSlot.Legs],
+  ["geld:weihnachtsstiefel", EquipmentSlot.Feet],
+];
 export const KREDITKARTE = "geld:kreditkarte";
 const gemeldet = new Set(); // Spieler-IDs, die schon auf das volle Inventar hingewiesen wurden
 
-const kopf = (p) => p.getComponent("minecraft:equippable");
+const ruestung = (p) => p.getComponent("minecraft:equippable");
 const amMauszeiger = (p) => p.getComponent("minecraft:cursor_inventory")?.item?.typeId;
 
 /** Festes Item: bleibt im Inventar, auch nach dem Tod. */
@@ -52,19 +59,19 @@ export function pruefeGeldbeutel(p) {
   }
 }
 
-/** Kopfbedeckung eines Amts: auf den Kopf, wenn er frei ist, sonst ins Inventar. */
-function pruefeKopf(p, typeId, darf) {
+/** Kleidung eines Amts: anziehen, wenn der Platz frei ist, sonst ins Inventar. */
+function pruefeKleidung(p, typeId, darf, slot = EquipmentSlot.Head) {
   if (amMauszeiger(p) === typeId) return;
-  const k = kopf(p);
-  const traegt = k?.getEquipment(EquipmentSlot.Head);
-  const amKopf = traegt?.typeId === typeId;
-  if (!darf && amKopf) k.setEquipment(EquipmentSlot.Head, undefined);
-  if (!darf || amKopf) {
+  const k = ruestung(p);
+  const traegt = k?.getEquipment(slot);
+  const angezogen = traegt?.typeId === typeId;
+  if (!darf && angezogen) k.setEquipment(slot, undefined);
+  if (!darf || angezogen) {
     begrenze(p, typeId, 0);
     return;
   }
   if (begrenze(p, typeId, 1) > 0) return;
-  if (!traegt && k) k.setEquipment(EquipmentSlot.Head, fest(typeId));
+  if (!traegt && k) k.setEquipment(slot, fest(typeId));
   else if (inventar(p).emptySlotsCount > 0) inventar(p).addItem(fest(typeId));
 }
 
@@ -99,10 +106,11 @@ function initHammer() {
 export function pruefeAusstattung(p) {
   if (!p.isValid) return;
   pruefeGeldbeutel(p);
-  pruefeKopf(p, ZYLINDER, istBuergermeister(p));
-  pruefeKopf(p, PERUECKE, istRichter(p));
-  pruefeKopf(p, SCHNURRBART, istBankdirektor(p));
-  pruefeKopf(p, MUETZE, gewerbeVon(p) === "winterdienst");
+  pruefeKleidung(p, ZYLINDER, istBuergermeister(p));
+  pruefeKleidung(p, PERUECKE, istRichter(p));
+  pruefeKleidung(p, SCHNURRBART, istBankdirektor(p));
+  pruefeKleidung(p, MUETZE, gewerbeVon(p) === "winterdienst");
+  for (const [typeId, slot] of KOSTUEM) pruefeKleidung(p, String(typeId), istWeihnachtsmann(p), /** @type {EquipmentSlot} */ (slot));
   pruefeWerkzeug(p, HAMMER, istRichter(p));
   pruefeWerkzeug(p, KREDITKARTE, istBankdirektor(p));
   zeigeRang(p);

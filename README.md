@@ -16,10 +16,11 @@ Add-on (Behavior Pack + Resource Pack) mit Dollar-Konto, Shop, Truhen-Shops, Ban
 - **Bank:** bis zu 10 Konten pro Spieler, Zinsen, Kredite mit einstellbaren Zinsen, Frist und Pfändung.
 - **Geldautomaten:** 2 Blöcke hohe Automaten zum Einzahlen, Abheben und Einlösen von Gutscheinen.
 - **Geld als Gegenstand:** Geldbündel (100 $), Kristall (500 $), Geldbörse (10.000 $), Geldsack (50.000 $) und Geldkoffer (100.000 $).
-- **Essen bestellen:** fertige Menüs und Zutaten.
+- **Essen bestellen:** 14 Menüs von Döner bis Eisbecher und einzelne Zutaten. Gerichte füllen 10 Hungerkeulen und heilen, dazu gibt es ein Getränk mit Wirkung: Kohla (schnell), Rote Kuh (schweben) oder Wasser (entfernt schlechte Effekte).
+- **Weihnachten:** Der Weihnachtsmann verschenkt Items aus dem Shop. Das Paket läuft dem Beschenkten hinterher, bis er es anklickt, dann regnet es Konfetti. Dazu Weihnachtsbäume mit Kerzen und Stern, 3 oder 6 Blöcke hoch.
 - **Abstimmungen:** geheime Wahl mit bis zu 5 Antworten, von Operatoren gestartet.
 - **Anträge:** Spieler beantragen im Shop z. B. einen eigenen Geldautomaten, Admins, Bank und Bürgermeister entscheiden mit `/antraege`.
-- **Ämter:** Bankdirektor (mit Schnurrbart und Kreditkarte), Richter (mit Perücke und Hammer) und Bürgermeister (mit Zylinder).
+- **Ämter:** Bankdirektor (mit Schnurrbart und Kreditkarte), Richter (mit Perücke und Hammer), Bürgermeister (mit Zylinder) und Weihnachtsmann (mit Kostüm).
 - **Kaufbare Berufe:** Holzfäller, Minengräber und Winterdienst (mit Wintermütze) bekommen beim Abbauen einen Bonus. Der Rang steht farbig neben dem Namen über dem Kopf.
 - **Gericht:** Anklage im Shop, Termin, Verhandlung und Urteil, dem ein Operator zustimmen muss: Entschädigung, Verwarnung, Geldstrafe, Pfändung oder Gefängnis.
 - **Lichtschwert:** Das Netheritschwert sieht aus wie ein blaues Lichtschwert, die Klinge fährt beim In-die-Hand-Nehmen aus.
@@ -42,11 +43,11 @@ das Verhaltenspaket **und** das Ressourcenpaket „Geldsystem“ aktivieren.
 1. `Geld_BP` nach `behavior_packs/Geldsystem/` und `Geld_RP` nach `resource_packs/Geldsystem/` kopieren.
 2. In `worlds/<Weltname>/world_behavior_packs.json` eintragen (vorhandene Einträge behalten):
    ```json
-   [ { "pack_id": "95f7436a-da1d-4132-aafd-8580ff76512a", "version": [1, 6, 0] } ]
+   [ { "pack_id": "95f7436a-da1d-4132-aafd-8580ff76512a", "version": [1, 7, 0] } ]
    ```
 3. In `worlds/<Weltname>/world_resource_packs.json` eintragen:
    ```json
-   [ { "pack_id": "cd474672-a59a-427a-a1fc-dbc31a3cb601", "version": [1, 6, 0] } ]
+   [ { "pack_id": "cd474672-a59a-427a-a1fc-dbc31a3cb601", "version": [1, 7, 0] } ]
    ```
 4. In `server.properties` am besten `texturepack-required=true` setzen, damit alle die Kontoanzeige und den Geldautomaten richtig sehen.
 5. Server neu starten.
@@ -79,7 +80,7 @@ das Verhaltenspaket **und** das Ressourcenpaket „Geldsystem“ aktivieren.
 | `/automat` | Geldautomat bekommen; schleichen + anklicken dreht ihn |
 | `/bankbeauftragter <spieler> <ja\|nein>` | Bankbeauftragte ernennen oder abberufen |
 | `/bankverwaltung` | Bank-Verwaltung und Anträge (auch für Bankdirektor und Bankbeauftragte) |
-| `/job <spieler> <beruf>` | Beruf vergeben: `Bankdirektor`, `Richter`, `Bürgermeister`, `Spieler` (oder im Shop-Menü: Ämter vergeben, auch für Offline-Spieler) |
+| `/job <spieler> <beruf>` | Beruf vergeben: `Bankdirektor`, `Richter`, `Bürgermeister`, `Weihnachtsmann`, `Spieler` (oder im Shop-Menü: Ämter vergeben, auch für Offline-Spieler) |
 | `/gefaengnis` | Gefängnis am eigenen Standort festlegen, Gefangene freilassen |
 | `/sperre <spieler> <teleport\|geld\|alles>` | Spieler sperren, `/entsperre` hebt es auf |
 
@@ -114,6 +115,7 @@ Nach einem Minecraft-Update prüft `geld:selbsttest` in der Serverkonsole die Te
 - Für den Abbau-Bonus gelten Blöcke, die vor Version 1.5.0 gesetzt wurden, als natürlich. Ebenso gesetzte Blöcke, die ein Kolben verschoben hat.
 - Die Gruppentruhe läuft über Menüs, weil ein Pack das Fenster der Endertruhe nicht erweitern kann. Der Inhalt liegt als Struktur in der Welt.
 - Für die Ankauf-Truhe muss der Besitzer selbst ein Muster in den Rahmen legen.
+- Weihnachtsbäume sind Wesen, keine Blöcke: Man kann hindurchlaufen, und `/kill @e` entfernt sie.
 - Der Rang steht nur über dem Kopf, nicht im Chat.
 - Die Kontoanzeige ändert `ui/hud_screen.json`. Andere Packs, die dieselbe Datei ändern, können damit kollidieren.
 - Trichter, die schon vor dem Anlegen unter einer Shop-Truhe standen, und Trichter-Loren werden nicht blockiert.

@@ -1,0 +1,58 @@
+{
+  "format_version": "1.10.0",
+  "render_controllers": {
+    "controller.render.geld_geschenk": {
+      "geometry": "geometry.default",
+      "materials": [
+        {
+          "*": "material.default"
+        }
+      ],
+      "textures": [
+        "texture.default"
+      ]
+    },
+    "controller.render.geld_baum": {
+      "geometry": "geometry.default",
+      "part_visibility": [
+        {
+          "*": true
+        },
+        {
+          "licht": false
+        },
+        {
+          "geschenke": "query.property('geld:geschenke')"
+        }
+      ],
+      "materials": [
+        {
+          "*": "material.default"
+        }
+      ],
+      "textures": [
+        "texture.default"
+      ]
+    },
+    "controller.render.geld_baum_licht": {
+      "geometry": "geometry.default",
+      "part_visibility": [
+        {
+          "*": false
+        },
+        {
+          "licht": true
+        }
+      ],
+      "materials": [
+        {
+          "*": "material.default"
+        }
+      ],
+      "textures": [
+        "texture.default"
+      ],
+      "ignore_lighting": true
+    }
+  }
+}

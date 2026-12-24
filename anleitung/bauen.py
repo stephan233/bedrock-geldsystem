@@ -112,7 +112,9 @@ html = KOPF + f"""
 Dann <b>Kaufen</b> oder <b>Verkaufen</b> wählen, Item aussuchen, Anzahl einstellen – fertig.</p>
 <ul>
   <li><b>Verkaufen</b> bringt genauso viel wie Kaufen kostet. Nur wenige Items bringen weniger, weil man sie billiger selbst bauen kann. Die Preisliste steht am Ende.</li>
-  <li><b>Essen bestellen:</b> fertige Menüs für 50 $ (Steak, Burger, Hähnchenbeine, Lamm, Geburtstagskuchen mit Kerze) oder einzelne Zutaten: Fleisch 10 $, alles andere 6 $. Bei Fleisch wählst du Bio, Freiland oder Massentierhaltung. Zu jeder Menü-Bestellung bekommst du ein Messer (Steinschwert), außer beim Kuchen. Essen kannst du nicht zurückverkaufen.</li>
+  <li><b>Essen bestellen:</b> fertige Menüs für 50 $ (Steak, Burger, Hähnchenbeine, Lamm, Döner, Schnitzel mit Pommes, Pizza, Nudeln mit Tomatensoße oder Pesto, Spiegelei auf Brot, Kürbissuppe, Sushirollen, Eisbecher, Geburtstagskuchen mit Kerze) oder einzelne Zutaten: Fleisch 10 $, alles andere 6 $. Bei Fleisch wählst du Bio, Freiland oder Massentierhaltung. Zu jeder Menü-Bestellung bekommst du ein Messer (Steinschwert), außer beim Kuchen. Essen kannst du nicht zurückverkaufen.</li>
+  <li><b>Wirkung:</b> Jedes Gericht füllt alle 10 Hungerkeulen und heilt dich 10 Sekunden lang (nur der Kuchen ist ein normaler Kuchen).</li>
+  <li><b>Getränk dazu:</b> Zu jedem Menü wählst du eins. <b>Kohla</b> macht dich 10 Sekunden sehr schnell, mit <b>Rote Kuh</b> schwebst du 10 Sekunden nach oben und landest sanft, <b>Wasser</b> entfernt schlechte Effekte wie Gift.</li>
   <li>Der Geldbeutel bleibt immer bei dir – auch nach dem Tod. Wegwerfen geht nicht. Fehlt er mal, weil dein Inventar voll war: Mach einen Platz frei, nach ein paar Sekunden ist er da.</li>
 </ul>
 
@@ -218,11 +220,18 @@ die im Shop mehr als {fmt(BK["pfandAb"])} wert sind, gehen an die Bank.</div>
   <tr><td><b>Bankdirektor</b></td><td>leitet die Bank: Kredite, Anträge, kann Spielern mit Begründung die Banknutzung verweigern; trägt einen <b>Schnurrbart</b> und hat eine <b>Kreditkarte</b></td></tr>
   <tr><td><b>Richter</b></td><td>bearbeitet Anklagen, führt Verhandlungen und fällt Urteile; trägt <b>Perücke</b> und <b>Hammer</b></td></tr>
   <tr><td><b>Bürgermeister</b></td><td>bearbeitet Anträge und trägt in seiner Amtszeit einen <b>Zylinder</b></td></tr>
+  <tr><td><b>Weihnachtsmann</b></td><td>verschenkt Items aus dem Shop und trägt das ganze <b>Kostüm</b> mit Bart und Bauch</td></tr>
   <tr><td><b>Operator</b></td><td>Admin des Servers</td></tr>
 </table>
-<p>Zylinder, Perücke, Schnurrbart und Wintermütze schützen wie ein <b>Netherithelm</b> und gehen nie kaputt.</p>
+<p>Zylinder, Perücke, Schnurrbart und Wintermütze schützen wie ein <b>Netherithelm</b>, das Kostüm wie eine ganze Netheritrüstung. Alles geht nie kaputt.</p>
 
-<h2><span class="nr">11</span>Gericht</h2>
+<h2><span class="nr">11</span>Weihnachten</h2>
+<ul>
+  <li><b>Geschenk:</b> Hat dir der Weihnachtsmann etwas geschickt, steht nach dem Einloggen ein Paket bei dir und läuft dir hinterher. Klick es an, dann regnet es Konfetti und du bekommst das Item.</li>
+  <li><b>Weihnachtsbaum:</b> gibt es im Shop unter „Besonderes“, 6 Blöcke hoch für 250 $ oder 3 Blöcke hoch für 100 $. Klick damit auf den Boden. Schleichen + Klick packt deinen Baum wieder ein.</li>
+</ul>
+
+<h2><span class="nr">12</span>Gericht</h2>
 <p>Hat dir jemand Unrecht getan? Dann kannst du ihn vor Gericht bringen.</p>
 <ol>
   <li><b>Anklage erheben:</b> im Shop unter <b>Kaufen → Anklage</b>. Grund aufschreiben und Spieler auswählen. Das kostet <b>{fmt(GE["kosten"])}</b> an den Staat – auch wenn die Anklage abgelehnt wird.</li>
@@ -238,10 +247,10 @@ die im Shop mehr als {fmt(BK["pfandAb"])} wert sind, gehen an die Bank.</div>
 </div>
 <div class="tipp warn"><b>Gefängnis:</b> höchstens {GE["maxHaft"]} Minuten. Die Zeit läuft nur, während du online bist. Danach kommst du dorthin zurück, wo du vorher warst.</div>
 
-<h2><span class="nr">12</span>Abstimmungen</h2>
+<h2><span class="nr">13</span>Abstimmungen</h2>
 <p>Startet ein Operator eine Abstimmung, öffnet sich bei allen ein Stimmzettel. Später abstimmen: <span class="cmd">/abstimmen</span> oder im Shop. Jeder hat eine Stimme, die Wahl ist geheim, und nur die Operatoren sehen das Ergebnis.</p>
 
-<h2 class="seite"><span class="nr">13</span>Preisliste des Shops</h2>
+<h2 class="seite"><span class="nr">14</span>Preisliste des Shops</h2>
 <p>Für den <b>Preis</b> kaufst und verkaufst du. Steht rechts ein eigener Betrag, bekommst du beim <b>Verkauf</b> nur diesen.</p>
 <div class="preise">{preise}</div>
 
@@ -250,7 +259,7 @@ die im Shop mehr als {fmt(BK["pfandAb"])} wert sind, gehen an die Bank.</div>
 """
 
 amt = KOPF + f"""
-<header><div><h1>Anleitung für Amtsträger</h1><p>Operatoren, Bürgermeister, Richter und Bankdirektor{f" – {SERVER}" if SERVER else ""}</p></div><div class="gross">§</div></header>
+<header><div><h1>Anleitung für Amtsträger</h1><p>Operatoren, Bürgermeister, Richter, Bankdirektor und Weihnachtsmann{f" – {SERVER}" if SERVER else ""}</p></div><div class="gross">§</div></header>
 
 <p>Im Shop-Menü (Geldbeutel) gibt es für euch den Knopf <b>„Klagen und Beantragungen“</b>. Jeder sieht dort nur seinen Bereich:</p>
 <table>
@@ -303,7 +312,7 @@ amt = KOPF + f"""
 <h2 class="seite"><span class="nr">4</span>Operatoren</h2>
 <table>
   <tr><th>Befehl</th><th>Was passiert</th></tr>
-  <tr><td><span class="cmd">/job &lt;spieler&gt; &lt;amt&gt;</span></td><td>Bankdirektor, Richter oder Bürgermeister ernennen, mit <code>Spieler</code> endet das Amt. Einfacher im Shop-Menü: <b>Ämter vergeben</b>, auch für Spieler, die offline sind</td></tr>
+  <tr><td><span class="cmd">/job &lt;spieler&gt; &lt;amt&gt;</span></td><td>Bankdirektor, Richter, Bürgermeister oder Weihnachtsmann ernennen, mit <code>Spieler</code> endet das Amt. Einfacher im Shop-Menü: <b>Ämter vergeben</b>, auch für Spieler, die offline sind</td></tr>
   <tr><td><span class="cmd">/gefaengnis</span></td><td>Gefängnis dort festlegen, wo du stehst; Gefangene freilassen</td></tr>
   <tr><td><span class="cmd">/gericht</span></td><td>Klagen bearbeiten, Urteilen zustimmen</td></tr>
   <tr><td><span class="cmd">/abstimmen</span></td><td>Abstimmungen verwalten (auch im Shop-Menü)</td></tr>
@@ -315,10 +324,17 @@ amt = KOPF + f"""
   <tr><td><span class="cmd">/bankbeauftragter &lt;spieler&gt; ja|nein</span></td><td>Helfer für die Bank, ohne Rang und ohne Zinsen einzustellen</td></tr>
   <tr><td><span class="cmd">/sperre &lt;spieler&gt; teleport|geld|alles</span></td><td>Spieler sperren, <span class="cmd">/entsperre …</span> hebt es auf</td></tr>
 </table>
+<h3>Geschenke unter dem Weihnachtsbaum</h3>
+<p>Klick einen Weihnachtsbaum an, dann erscheinen Geschenke darunter. Noch ein Klick räumt sie weg. Sie sind nur Dekoration. Schleichen + Klick packt jeden Baum ein.</p>
 <h3>Abstimmung starten</h3>
 <p>Shop-Menü → <b>Abstimmungen</b> → <b>Neue Abstimmung</b>: Frage, 2 bis 5 Antworten und Laufzeit in Minuten. Sie endet, wenn alle abgestimmt haben, die gerade online sind, oder wenn die Zeit um ist.
 Du kannst sie auch früher beenden (mit Ergebnis) oder abbrechen (ohne). Das Ergebnis sehen nur Operatoren.</p>
 <div class="tipp">Klappt ein Kurzbefehl nicht, geht immer die lange Form, z.&nbsp;B. <code>/geld:job Anna Richter</code>.</div>
+
+<h2><span class="nr">5</span>Weihnachtsmann</h2>
+<ol><li><b>Shop-Menü → Geschenk verschicken</b>, dann ein Item aussuchen (Shop-Preis höchstens 15.000 $). Du bezahlst nichts.</li><li>Spieler auswählen. Es geht auch, wenn er offline ist.</li></ol>
+<p>Das Paket erscheint bei ihm, sobald er online ist, und folgt ihm, bis er es anklickt. Jeder Spieler kann <b>ein Geschenk pro Tag</b> bekommen.
+Das Kostüm ziehst du automatisch an. Trägst du schon eine Rüstung, liegt es im Inventar.</p>
 
 <footer>Geldsystem für Amtsträger{f" · {SERVER}" if SERVER else ""} · Stand Dezember 2026</footer>
 </body></html>

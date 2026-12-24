@@ -2,6 +2,7 @@
 //   Bankdirektor   Bank-Verwaltung, kann Spielern die Banknutzung verweigern (bank.js)
 //   Richter        Anklagen bearbeiten, Verhandlungen führen (gericht.js), trägt Perücke und Hammer
 //   Bürgermeister  Anträge bearbeiten (antraege.js), trägt den Zylinder (ausstattung.js)
+//   Weihnachtsmann verschenkt Items aus dem Shop (weihnachten.js), trägt das Kostüm
 // Dazu kann jeder im Shop einen Beruf kaufen (Holzfäller, Minengräber, Winterdienst): Bonus beim Abbauen (abbau.js).
 // Der Rang steht farbig neben dem Namen über dem Kopf.
 //
@@ -19,6 +20,7 @@ export const BERUFE = {
   bankdirektor: { name: "Bankdirektor", farbe: "§2" },
   richter: { name: "Richter", farbe: "§d" },
   buergermeister: { name: "Bürgermeister", farbe: "§6" },
+  weihnachtsmann: { name: "Weihnachtsmann", farbe: "§c" },
   spieler: { name: "Spieler", farbe: "§7" },
 };
 const OPERATOR = "§cOperator";
@@ -30,6 +32,7 @@ export const berufVon = (p) => alle()[p.id] ?? "spieler";
 export const istRichter = (p) => berufVon(p) === "richter";
 export const istBuergermeister = (p) => berufVon(p) === "buergermeister";
 export const istBankdirektor = (p) => berufVon(p) === "bankdirektor";
+export const istWeihnachtsmann = (p) => berufVon(p) === "weihnachtsmann";
 
 let gewerbe;
 const alleGewerbe = () => (gewerbe ??= ladeJson(world, K_GEWERBE));
@@ -78,6 +81,7 @@ const AUFGABE = {
   bankdirektor: "§fDu leitest die Bank: Kredite, Anträge und Banknutzung verweigern. Alles unter §e/bank§f → Bank-Verwaltung. Du bekommst einen Schnurrbart und die Kreditkarte: Automat anklicken = drehen, in der Luft benutzen = zur Bank.",
   richter: "§fDu bearbeitest Anklagen und führst Verhandlungen: §e/gericht§f, §e/gericht eröffnen§f, §e/gericht beenden§f. Du bekommst Perücke und Hammer.",
   buergermeister: "§fDu bearbeitest Anträge mit §e/antraege§f. Für deine Amtszeit bekommst du einen Zylinder.",
+  weihnachtsmann: "§fDu verschenkst Items an andere Spieler: §e/shop§f → Geschenk verschicken. Du bekommst das Kostüm. Trägst du eine Rüstung, liegt es im Inventar.",
   spieler: "§fDu bist wieder normaler Spieler.",
 };
 
