@@ -5,5 +5,8 @@
   },
   "geld:automat_oben": {
     "sound": "metal"
+  },
+  "geld:kuscheltier": {
+    "sound": "cloth"
   }
 }

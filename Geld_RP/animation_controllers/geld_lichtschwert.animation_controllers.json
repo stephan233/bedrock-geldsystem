@@ -1,0 +1,52 @@
+{
+  "format_version": "1.10.0",
+  "animation_controllers": {
+    "controller.animation.geld_lichtschwert.halten": {
+      "initial_state": "ich",
+      "states": {
+        "ich": {
+          "animations": [
+            "ich"
+          ],
+          "transitions": [
+            {
+              "andere": "!c.is_first_person"
+            }
+          ]
+        },
+        "andere": {
+          "animations": [
+            "andere"
+          ],
+          "transitions": [
+            {
+              "ich": "c.is_first_person"
+            }
+          ]
+        }
+      }
+    },
+    "controller.animation.geld_lichtschwert.klinge": {
+      "initial_state": "ausfahren",
+      "states": {
+        "ausfahren": {
+          "animations": [
+            "ausfahren"
+          ],
+          "transitions": [
+            {
+              "an": "query.all_animations_finished"
+            }
+          ]
+        },
+        "an": {
+          "transitions": [
+            {
+              "ausfahren": "variable.neu"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

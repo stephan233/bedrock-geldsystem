@@ -135,8 +135,15 @@ Dann <b>Kaufen</b> oder <b>Verkaufen</b> wählen, Item aussuchen, Anzahl einstel
 <p>Ab jetzt kannst nur noch du die Truhe öffnen. Andere <b>klicken aufs Schild</b>, wählen Ware und Anzahl – das Geld landet auf deinem Konto, auch wenn du gerade offline bist.
 Auffüllen: einfach Truhe öffnen und neue Ware reinlegen. Preis ändern: Schild neu beschreiben.</p>
 <div class="tipp warn"><b>Wichtig:</b> Keinen Trichter unter deine Shop-Truhe stellen – darüber könnten Items verschwinden. Truhen anderer Spieler kannst du nicht zum Shop machen.</div>
+<div class="zwei">
+  <div class="box"><h3>Ankauf-Truhe: andere verkaufen an dich</h3>
+    <ol><li>Truhe aufstellen, <b>Rahmen</b> auf oder an die Truhe setzen.</li><li>Schild an die Truhe, darauf <code>Ankauf: 5</code> (Preis pro Stück).</li><li>Ein Stück von dem, was du haben willst, als Muster in den Rahmen legen.</li></ol>
+    <p>Andere klicken aufs Schild und verkaufen dir das Item. Bezahlt wird von deinem Bargeld, auch wenn du offline bist. Beschädigte Items, Tränke und verzauberte Bücher gehen nicht.</p></div>
+  <div class="box"><h3>Gruppentruhe: eine Truhe teilen</h3>
+    <p><b>Schleichen + Klick auf eine Endertruhe</b> öffnet das Menü. Dort legst du eine Gruppentruhe mit 27 Plätzen an und wählst aus, wer zugreifen darf. Ihr erreicht sie an jeder Endertruhe. Ohne Schleichen öffnet sich wie immer deine eigene.</p></div>
+</div>
 
-<h2 class="seite"><span class="nr">5</span>Geld zum Anfassen</h2>
+<h2><span class="nr">5</span>Geld zum Anfassen</h2>
 <table>
   <tr><th>Geldbündel</th><th>Kristall</th><th>Geldbörse</th><th>Geldsack</th><th>Geldkoffer</th></tr>
   <tr><td>{fmt(BUENDEL)}</td><td>{fmt(KRISTALL)}</td><td>{fmt(GBOERSE)}</td><td>{fmt(SACK)}</td><td>{fmt(KOFFER)}</td></tr>
@@ -168,6 +175,7 @@ Auffüllen: einfach Truhe öffnen und neue Ware reinlegen. Preis ändern: Schild
   <tr><td><span class="cmd">/gericht</span></td><td>deine Gerichtsfälle ansehen, Anklage erheben</td></tr>
   <tr><td><span class="cmd">/abstimmen</span></td><td>bei der laufenden Abstimmung mitmachen</td></tr>
   <tr><td><span class="cmd">/geldanzeige</span></td><td>Kontoanzeige rechts aus- oder einschalten</td></tr>
+  <tr><td><span class="cmd">/geldbuch</span></td><td>Buch mit der Kurzanleitung bekommen (neue Spieler haben es schon)</td></tr>
   <tr><td><span class="cmd">/geldhilfe</span></td><td>Befehlsübersicht im Spiel</td></tr>
 </table>
 <div class="tipp">Klappt ein Kurzbefehl mal nicht, geht immer die lange Form mit <code>geld:</code> davor, z.&nbsp;B. <code>/geld:pay Anna 50</code>.</div>
@@ -202,15 +210,17 @@ die im Shop mehr als {fmt(BK["pfandAb"])} wert sind, gehen an die Bank.</div>
   <tr><th>Beruf</th><th>Preis</th><th>Bonus sofort beim Abbauen</th></tr>
   <tr><td><b>Holzfäller</b></td><td>{fmt(GW["holzfaeller"]["preis"])}</td><td>+{fmt(GW["holzfaeller"]["stamm"])} pro Holzstamm (mit dem Verkauf für 9 $ also 16 $)</td></tr>
   <tr><td><b>Minengräber</b></td><td>{fmt(GW["minengraeber"]["preis"])}</td><td>+{fmt(GW["minengraeber"]["erz"])} pro Erz, +{fmt(GW["minengraeber"]["stein"])} pro Stein (Bruchstein zählt nicht)</td></tr>
+  <tr><td><b>Winterdienst</b></td><td>{fmt(GW["winterdienst"]["preis"])}</td><td>+{fmt(GW["winterdienst"]["schnee"])} pro Schnee und Eis (Schnee von Schneegolems zählt nicht), dazu eine <b>Wintermütze</b></td></tr>
 </table>
 <p>Blöcke, die ein Spieler gesetzt hat, bringen keinen Bonus. <b>Diese Ämter vergeben die Operatoren:</b></p>
 <table>
   <tr><th>Amt</th><th>Aufgabe</th></tr>
-  <tr><td><b>Bankdirektor</b></td><td>leitet die Bank: Kredite, Anträge, kann Spielern mit Begründung die Banknutzung verweigern</td></tr>
+  <tr><td><b>Bankdirektor</b></td><td>leitet die Bank: Kredite, Anträge, kann Spielern mit Begründung die Banknutzung verweigern; trägt einen <b>Schnurrbart</b> und hat eine <b>Kreditkarte</b></td></tr>
   <tr><td><b>Richter</b></td><td>bearbeitet Anklagen, führt Verhandlungen und fällt Urteile; trägt <b>Perücke</b> und <b>Hammer</b></td></tr>
-  <tr><td><b>Bürgermeister</b></td><td>bearbeitet Anträge und trägt in seiner Amtszeit einen <b>Zylinder</b> (schützt wie ein Diamanthelm und geht nie kaputt)</td></tr>
+  <tr><td><b>Bürgermeister</b></td><td>bearbeitet Anträge und trägt in seiner Amtszeit einen <b>Zylinder</b></td></tr>
   <tr><td><b>Operator</b></td><td>Admin des Servers</td></tr>
 </table>
+<p>Zylinder, Perücke, Schnurrbart und Wintermütze schützen wie ein <b>Netherithelm</b> und gehen nie kaputt.</p>
 
 <h2><span class="nr">11</span>Gericht</h2>
 <p>Hat dir jemand Unrecht getan? Dann kannst du ihn vor Gericht bringen.</p>
@@ -260,13 +270,15 @@ amt = KOPF + f"""
   <li><b>Ablehnen</b>: am besten mit Begründung.</li>
   <li><b>„… Tage mehr für Kredit“</b>: Der Spieler möchte seinen Kredit später zurückzahlen. Genehmigen, ablehnen oder als gesehen markieren.</li>
 </ul>
-<p>In deiner Amtszeit trägst du den <b>Zylinder</b>. Er schützt wie ein Diamanthelm und geht nie kaputt.</p>
+<p>In deiner Amtszeit trägst du den <b>Zylinder</b>. Er schützt wie ein Netherithelm und geht nie kaputt.</p>
 
 <h2><span class="nr">2</span>Bankdirektor</h2>
-<p>Alles unter <span class="cmd">/{NAMEN["verwaltung"]}</span> oder <span class="cmd">/bank</span> → Bank-Verwaltung. Beantragungen bearbeitest du wie der Bürgermeister.</p>
+<p>Du bekommst einen <b>Schnurrbart</b> und eine <b>Kreditkarte</b>. Alles unter <span class="cmd">/{NAMEN["verwaltung"]}</span> oder <span class="cmd">/bank</span> → Bank-Verwaltung. Beantragungen bearbeitest du wie der Bürgermeister.</p>
 <ul>
   <li><b>Kreditzinsen einstellen:</b> 0 bis {BK["kreditzinsMax"]} %, einmalig beim Aufnehmen. Laufende Kredite ändern sich nicht.</li>
   <li><b>Banknutzung verweigern/erlauben:</b> nur mit Begründung, der Spieler bekommt sie zu lesen. Er kann dann nur noch seinen Kredit zurückzahlen.</li>
+  <li><b>Kreditkarte:</b> Klick damit auf einen Geldautomaten, dann dreht er sich. Benutzt du sie in der Luft, kannst du dich zur Bank teleportieren.</li>
+  <li><b>Standort der Bank hier festlegen:</b> einmal in der Bank stehen und anklicken, vorher funktioniert das Teleportieren nicht. Operatoren können das auch.</li>
   <li><b>Meldungen anzeigen:</b> was in der Bank passiert ist.</li>
 </ul>
 

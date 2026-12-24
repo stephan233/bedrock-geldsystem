@@ -1,0 +1,31 @@
+{
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "item",
+          "name": "minecraft:written_book",
+          "weight": 1,
+          "functions": [
+            {
+              "function": "set_book_contents",
+              "author": "Geldsystem",
+              "title": "Das Geldsystem",
+              "pages": [
+                "§lDas Geldsystem§r\n\nHier kannst du Geld verdienen, handeln, arbeiten und abstimmen.\n\nDu startest mit 100 $. Dein Kontostand steht rechts am Rand.\n\nAlle Befehle: /geldhilfe",
+                "§lShop§r\n\nBenutze den Geldbeutel oder tippe /shop.\n\nDort kannst du Items kaufen und verkaufen, Essen bestellen und Geldbündel oder Geldkoffer holen.",
+                "§lGeld schicken§r\n\n/pay Anna 50\nschickt Anna 50 $.\n\n/swap Anna 300\nbietet Anna das Item in deiner Hand für 300 $ an.\n\n/code <Code>\nlöst Geschenk-Codes ein.",
+                "§lTruhen-Shop§r\n\nSchild an deine Truhe, darauf:\nPreis: 10\nAndere kaufen dann bei dir.\n\nAnkaufen: Rahmen an die Truhe, Muster hinein, aufs Schild:\nAnkauf: 5",
+                "§lBank§r\n\n/bank oder Geldautomat anklicken.\n\nKonten mit Zinsen, Einzahlen, Abheben und Kredite. Zahl Kredite pünktlich zurück, sonst wirst du gepfändet!",
+                "§lBerufe§r\n\nShop > Kaufen > Berufe\n\nHolzfäller, Minengräber und Winterdienst bekommen beim Abbauen Geld dazu.\n\nÄmter wie Richter vergeben die Operatoren.",
+                "§lGericht§r\n\nHat dir jemand etwas getan?\nShop > Kaufen > Anklage\n\nDeine Fälle: /gericht\n\n§lAnträge§r\n\nZum Beispiel ein eigener Geldautomat:\nShop > Kaufen > Beantragen",
+                "§lGruppentruhe§r\n\nSchleich dich an eine Endertruhe und klick sie an. Dort teilst du eine Truhe mit Freunden.\n\n§lAbstimmen§r\n\nLäuft eine Abstimmung: /abstimmen\n\nViel Spaß!"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

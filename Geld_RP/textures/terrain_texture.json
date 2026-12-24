@@ -18,6 +18,9 @@
     },
     "geld_automat_deckel": {
       "textures": "textures/blocks/automat_deckel"
+    },
+    "geld_kuscheltier": {
+      "textures": "textures/blocks/geld_kuscheltier"
     }
   }
 }

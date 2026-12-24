@@ -1,15 +1,19 @@
 // Sorgt dafür, dass jeder Spieler immer genau einen Geldbeutel hat und die Ämter ihre Kleidung:
-// Bürgermeister den Zylinder, Richter Perücke und Hammer. Wer das Amt verliert, verliert auch die Kleidung.
+// Bürgermeister den Zylinder, Richter Perücke und Hammer, Bankdirektor Schnurrbart und Kreditkarte.
+// Der Winterdienst (gekaufter Beruf) bekommt die Wintermütze. Wer Amt oder Beruf verliert, verliert auch die Kleidung.
 // Ist das Inventar voll, wird gewartet, bis ein Platz frei ist – nichts fällt auf den Boden.
 
 import { world, system, EquipmentSlot, ItemLockMode, ItemStack, Player } from "@minecraft/server";
 import { inventar } from "./konto.js";
-import { istBuergermeister, istRichter, zeigeRang } from "./berufe.js";
+import { gewerbeVon, istBankdirektor, istBuergermeister, istRichter, zeigeRang } from "./berufe.js";
 
 export const SHOP_ITEM = "geld:shop";
 const ZYLINDER = "geld:zylinder";
 const PERUECKE = "geld:peruecke";
 const HAMMER = "geld:hammer";
+const SCHNURRBART = "geld:schnurrbart";
+const MUETZE = "geld:wintermuetze";
+export const KREDITKARTE = "geld:kreditkarte";
 const gemeldet = new Set(); // Spieler-IDs, die schon auf das volle Inventar hingewiesen wurden
 
 const kopf = (p) => p.getComponent("minecraft:equippable");
@@ -64,10 +68,10 @@ function pruefeKopf(p, typeId, darf) {
   else if (inventar(p).emptySlotsCount > 0) inventar(p).addItem(fest(typeId));
 }
 
-function pruefeHammer(p) {
-  if (amMauszeiger(p) === HAMMER) return;
-  const darf = istRichter(p);
-  if (begrenze(p, HAMMER, darf ? 1 : 0) === 0 && darf && inventar(p).emptySlotsCount > 0) inventar(p).addItem(fest(HAMMER));
+/** Werkzeug eines Amts im Inventar: Hammer, Kreditkarte. */
+function pruefeWerkzeug(p, typeId, darf) {
+  if (amMauszeiger(p) === typeId) return;
+  if (begrenze(p, typeId, darf ? 1 : 0) === 0 && darf && inventar(p).emptySlotsCount > 0) inventar(p).addItem(fest(typeId));
 }
 
 // ---------- Hammer: klopft auf Blöcke, baut nichts ab ----------
@@ -97,7 +101,10 @@ export function pruefeAusstattung(p) {
   pruefeGeldbeutel(p);
   pruefeKopf(p, ZYLINDER, istBuergermeister(p));
   pruefeKopf(p, PERUECKE, istRichter(p));
-  pruefeHammer(p);
+  pruefeKopf(p, SCHNURRBART, istBankdirektor(p));
+  pruefeKopf(p, MUETZE, gewerbeVon(p) === "winterdienst");
+  pruefeWerkzeug(p, HAMMER, istRichter(p));
+  pruefeWerkzeug(p, KREDITKARTE, istBankdirektor(p));
   zeigeRang(p);
 }
 

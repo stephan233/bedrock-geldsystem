@@ -1,15 +1,17 @@
 // Geldautomat: zwei Blöcke hoch (geld:automat unten, geld:automat_oben oben).
 // Operatoren stellen ihn auf (Item mit /automat); Spieler nur nach genehmigtem Antrag.
-// Abbauen und drehen nur Operatoren
-// (schleichen + anklicken). Alle anderen öffnen per Klick das Bankmenü.
+// Abbauen nur Operatoren. Drehen: Operatoren (schleichen + anklicken), Bankdirektor (mit der Kreditkarte anklicken). Alle anderen öffnen per Klick das Bankmenü.
 
 import { world, system, BlockPermutation, MolangVariableMap, Player } from "@minecraft/server";
 import { istOperator, fehler, gibItems } from "./konto.js";
 import { bankMenue } from "./bank.js";
 import { NAMEN } from "./namen.js";
+import { istBankdirektor } from "./berufe.js";
+import { merkeDrehung } from "./kreditkarte.js";
 import { darfAutomatAufstellen, automatAufgestellt } from "./antraege.js";
 
 export const AUTOMAT = "geld:automat";
+const KREDITKARTE = "geld:kreditkarte";
 const OBEN = "geld:automat_oben";
 const istAutomat = (b) => b?.typeId === AUTOMAT || b?.typeId === OBEN;
 
@@ -18,7 +20,7 @@ function setze(block, typ, richtung) {
 }
 
 /** Vorderseite zeigt zum Spieler, der den Automaten aufstellt. */
-function richtungZu(p) {
+export function richtungZu(p) {
   const v = p.getViewDirection();
   if (Math.abs(v.x) > Math.abs(v.z)) return v.x > 0 ? 1 : 3;
   return v.z > 0 ? 0 : 2;
@@ -30,7 +32,7 @@ function teile(block) {
 }
 
 // Wohin die Vorderseite zeigt, je geld:richtung
-const VORNE = [{ x: 0, z: -1 }, { x: -1, z: 0 }, { x: 0, z: 1 }, { x: 1, z: 0 }];
+export const VORNE = [{ x: 0, z: -1 }, { x: -1, z: 0 }, { x: 0, z: 1 }, { x: 1, z: 0 }];
 
 /** Geldscheinbündel fliegen vorn aus dem Automaten (Partikel in Geld_RP/particles). */
 function geldscheine(block) {
@@ -90,9 +92,11 @@ export function initAutomat() {
     if (!ev.isFirstEvent) return;
     const p = ev.player;
     const block = ev.block;
+    const mitKarte = ev.itemStack?.typeId === KREDITKARTE;
     system.run(() => {
       if (!(p instanceof Player)) return;
-      if (p.isSneaking && istOperator(p)) {
+      if (mitKarte) merkeDrehung(p);
+      if ((p.isSneaking && istOperator(p)) || (mitKarte && istBankdirektor(p))) {
         const { unten, oben } = teile(block);
         const r = ((Number(unten?.permutation.getState(/** @type {any} */ ("geld:richtung"))) || 0) + 1) % 4;
         if (unten?.typeId === AUTOMAT) setze(unten, AUTOMAT, r);

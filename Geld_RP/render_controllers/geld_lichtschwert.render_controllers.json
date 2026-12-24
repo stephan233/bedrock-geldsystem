@@ -1,0 +1,45 @@
+{
+  "format_version": "1.10.0",
+  "render_controllers": {
+    "controller.render.geld_lichtschwert_griff": {
+      "geometry": "geometry.default",
+      "part_visibility": [
+        {
+          "*": true
+        },
+        {
+          "klinge": false
+        }
+      ],
+      "materials": [
+        {
+          "*": "variable.is_enchanted ? material.enchanted : material.default"
+        }
+      ],
+      "textures": [
+        "texture.default",
+        "texture.enchanted"
+      ]
+    },
+    "controller.render.geld_lichtschwert_klinge": {
+      "geometry": "geometry.default",
+      "part_visibility": [
+        {
+          "*": true
+        },
+        {
+          "griff": false
+        }
+      ],
+      "materials": [
+        {
+          "*": "material.default"
+        }
+      ],
+      "textures": [
+        "texture.default"
+      ],
+      "ignore_lighting": true
+    }
+  }
+}

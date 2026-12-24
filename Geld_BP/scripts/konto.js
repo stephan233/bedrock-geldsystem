@@ -131,6 +131,12 @@ export function gutschreiben(r, betrag) {
   speichereJson(world, "geld:offen", offen);
 }
 
+/** Bargeld eines Spielers, auch wenn er offline ist. */
+export function standVon(r) {
+  const ziel = onlineSpieler(r.id) ?? identitaet(r.sb);
+  return ziel ? stand(ziel) : 0;
+}
+
 /** Zieht bis zu `betrag` ab (nie unter 0) und gibt zurück, wie viel tatsächlich abgebucht wurde. */
 export function abbuchenBis(r, betrag) {
   const ziel = onlineSpieler(r.id) ?? identitaet(r.sb);

@@ -29,6 +29,7 @@ import {
   fmt,
   fehler,
   gibItems,
+  inventar,
   offeneGutschriftenAuszahlen,
   setze,
   ladeJson,
@@ -49,11 +50,15 @@ import { initAutomat, AUTOMAT } from "./automat.js";
 import { istGutschein, einloesenInHand } from "./gutscheine.js";
 import { antraegeLogin, antraegeVerwaltung } from "./antraege.js";
 import { setzeBeruf } from "./berufe.js";
-import { initAusstattung, pruefeAusstattung, pruefeGeldbeutel, SHOP_ITEM } from "./ausstattung.js";
+import { initAusstattung, pruefeAusstattung, pruefeGeldbeutel, KREDITKARTE, SHOP_ITEM } from "./ausstattung.js";
 import { befehlGericht, gerichtLogin } from "./gericht.js";
 import { gefaengnisMenue, initGefaengnis } from "./gefaengnis.js";
 import { abstimmungLogin, abstimmungMenue, initAbstimmung } from "./abstimmung.js";
 import { initAbbau } from "./abbau.js";
+import { initGruppentruhe } from "./gruppentruhe.js";
+import { initKuscheltier } from "./kuscheltier.js";
+import { karteBenutzen } from "./kreditkarte.js";
+import { selbsttest } from "./selbsttest.js";
 import { ActionFormData } from "@minecraft/server-ui";
 
 const KRISTALL = "geld:kristall";
@@ -68,6 +73,7 @@ function spielerKommt(p) {
       `§6Willkommen im Geldsystem!§f Du bekommst §a${fmt(START_GELD)}§f Startgeld.\n` +
         "§fShop: den §6Geldbeutel§f benutzen oder §e/shop§f. Alle Befehle: §e/geldhilfe"
     );
+    gibHandbuch(p);
   } else {
     setze(p, stand(p)); // sorgt dafür, dass der Kontostand angezeigt wird
   }
@@ -78,6 +84,16 @@ function spielerKommt(p) {
   gerichtLogin(p);
   abstimmungLogin(p);
   pruefeAusstattung(p);
+}
+
+/** Beschriebenes Buch für neue Spieler. Der Text steht in loot_tables/geld/handbuch.json. */
+function gibHandbuch(p) {
+  if (inventar(p).emptySlotsCount === 0) return fehler(p, "Mach einen Platz im Inventar frei, dann bekommst du das Buch mit §e/geldbuch§c.");
+  try {
+    p.runCommand('loot give @s loot "geld/handbuch"');
+  } catch (e) {
+    console.warn(`[Geldsystem] Handbuch für ${p.name}: ${e}`);
+  }
 }
 
 // ---------- Befehle ----------
@@ -100,6 +116,9 @@ function befehlHilfe(p) {
       "§fAnträge (z. B. eigener Geldautomat): Shop → Kaufen → §9Beantragen",
       "§fAnklage: Shop → Kaufen → §cAnklage§f. Deine Fälle: §e/gericht",
       "§fTruhen-Shop: Schild an deine Truhe, §ePreis: 10§f draufschreiben",
+      "§fAnkauf-Truhe: Rahmen mit Muster an die Truhe, aufs Schild §eAnkauf: 5",
+      "§fGruppentruhe: Endertruhe §eschleichen + anklicken",
+      "§e/geldbuch §f– das Buch mit der Kurzanleitung",
       "§7Operatoren: /geben, /kristall, /steuer, /auszahlen, /automat, /bankbeauftragter, /job, /gefaengnis, /sperre, /entsperre",
       "§7Richter: /gericht eröffnen, /gericht beenden · Bürgermeister: /antraege",
       `§7Admins und Bankbeauftragte: /${NAMEN.verwaltung}`,
@@ -275,6 +294,7 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
 
   const befehle = [
     [jeder, "geldhilfe", "Alle Befehle des Geldsystems", [], befehlHilfe],
+    [jeder, "geldbuch", "Das Buch mit der Kurzanleitung bekommen", [], gibHandbuch],
     [jeder, "geld", "Deinen Kontostand anzeigen", [], befehlGeld],
     [jeder, "pay", "Einem Spieler Geld überweisen", [spieler, betrag], befehlPay],
     [jeder, "shop", "Den Shop öffnen", [], befehlShop],
@@ -307,6 +327,15 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
     [op, "auszahlen", "Operator: Geld aus der Staatskasse auszahlen", [spieler, betrag], befehlAuszahlen],
   ];
 
+  reg.registerCommand(
+    { name: "geld:selbsttest", description: "Nur Serverkonsole: Packfunktionen prüfen", permissionLevel: CommandPermissionLevel.Admin, cheatsRequired: false },
+    (origin) => {
+      if (origin.sourceEntity) return { status: CustomCommandStatus.Failure, message: "Nur in der Serverkonsole." };
+      system.run(() => void selbsttest().catch((e) => console.warn(`[Selbsttest] FEHLER ${e}`)));
+      return { status: CustomCommandStatus.Success };
+    }
+  );
+
   for (const b of befehle) {
     const recht = /** @type {{permissionLevel: CommandPermissionLevel, cheatsRequired: boolean}} */ (b[0]);
     reg.registerCommand(
@@ -337,6 +366,8 @@ system.run(() => {
   initAbstimmung();
   initAbbau();
   initAusstattung();
+  initGruppentruhe();
+  initKuscheltier();
 
   world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
     if (initialSpawn) spielerKommt(player);
@@ -347,6 +378,7 @@ system.run(() => {
     if ((istGutschein(itemStack.typeId) || itemStack.typeId === SHOP_ITEM) && geldGesperrt(p)) return;
     if (istGutschein(itemStack.typeId)) einloesenInHand(p);
     else if (itemStack.typeId === SHOP_ITEM) oeffneShop(p);
+    else if (itemStack.typeId === KREDITKARTE) karteBenutzen(p);
   });
 
   // Spieler, die beim Laden des Packs schon online sind (z. B. nach /reload)

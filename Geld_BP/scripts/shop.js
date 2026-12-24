@@ -48,7 +48,7 @@ export async function oeffneShop(p) {
 async function kaufMenue(p) {
   const f = new ActionFormData().title("Kaufen").body(`Kontostand: §a${fmt(stand(p))}`);
   const extras = [
-    ["§2Berufe\n§8Holzfäller oder Minengräber werden", () => berufKaufen(p, kaufMenue)],
+    ["§2Berufe\n§8Holzfäller, Minengräber oder Winterdienst", () => berufKaufen(p, kaufMenue)],
     ["§9Beantragen\n§8z. B. Geldautomat für deine Basis", () => beantragenMenue(p, kaufMenue)],
     ["§cAnklage\n§8Einen Spieler vor Gericht bringen", () => anklageErheben(p)],
     ["§7« Zurück", () => oeffneShop(p)],

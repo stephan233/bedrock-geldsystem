@@ -40,6 +40,15 @@
     },
     "geld_menue_lamm": {
       "textures": "textures/items/geld_menue_lamm"
+    },
+    "geld_schnurrbart": {
+      "textures": "textures/items/geld_schnurrbart"
+    },
+    "geld_kreditkarte": {
+      "textures": "textures/items/geld_kreditkarte"
+    },
+    "geld_wintermuetze": {
+      "textures": "textures/items/geld_wintermuetze"
     }
   }
 }

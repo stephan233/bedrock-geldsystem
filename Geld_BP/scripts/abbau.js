@@ -1,5 +1,6 @@
-// Bonus der kaufbaren Berufe direkt beim Abbauen: Holzfäller für Stämme, Minengräber für Erze und Gestein.
-// Nur natürliche Blöcke zählen. Von Spielern gesetzte Stämme, Erze und Steine merkt sich das Pack –
+// Bonus der kaufbaren Berufe direkt beim Abbauen: Holzfäller für Stämme, Minengräber für Erze und Gestein,
+// Winterdienst für Schnee und Eis.
+// Nur natürliche Blöcke zählen. Von Spielern gesetzte Blöcke dieser Art merkt sich das Pack –
 // sonst könnte man denselben Block immer wieder setzen und abbauen.
 //
 // Speicher (Welt): geld:gesetzt:<Dimension>:<x>:<y>:<z> je 16×16×16-Abschnitt, ein Zeichen pro gesetztem Block
@@ -13,7 +14,16 @@ const GESTEIN = new Set(
   ["stone", "granite", "diorite", "andesite", "tuff", "calcite", "deepslate", "dripstone_block", "sulfur", "cinnabar", "netherrack", "basalt", "blackstone", "end_stone"].map((x) => `minecraft:${x}`)
 );
 
+const WINTER = new Set(["snow", "snow_layer", "powder_snow", "ice", "packed_ice", "blue_ice"].map((x) => `minecraft:${x}`));
+const GOLEM_ABSTAND = 12;
+
+/** Schneegolems legen endlos Schnee: In ihrer Nähe zählt dünner Schnee nicht. */
+function vomGolem(block) {
+  return block.dimension.getEntities({ type: "minecraft:snow_golem", location: block.location, maxDistance: GOLEM_ABSTAND, closest: 1 }).length > 0;
+}
+
 function art(typeId) {
+  if (WINTER.has(typeId)) return "schnee";
   if (GESTEIN.has(typeId)) return "stein";
   if (typeId.endsWith("_ore") || typeId === "minecraft:ancient_debris") return "erz";
   if (typeId === "minecraft:crimson_stem" || typeId === "minecraft:warped_stem") return "stamm";
@@ -53,6 +63,7 @@ export function initAbbau() {
     const g = GEWERBE[gewerbeVon(p)];
     const bonus = g?.[a];
     if (!bonus || p.getGameMode() === "Creative" || p.hasTag(TAG_SPERRE_GELD)) return;
+    if (brokenBlockPermutation.type.id === "minecraft:snow_layer" && vomGolem(block)) return;
     buchen(p, bonus);
     p.onScreenDisplay.setActionBar(`§a+${fmt(bonus)} §7${g.name}`);
   });

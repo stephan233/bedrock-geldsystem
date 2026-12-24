@@ -2,14 +2,14 @@
 //   Bankdirektor   Bank-Verwaltung, kann Spielern die Banknutzung verweigern (bank.js)
 //   Richter        Anklagen bearbeiten, Verhandlungen führen (gericht.js), trägt Perücke und Hammer
 //   Bürgermeister  Anträge bearbeiten (antraege.js), trägt den Zylinder (ausstattung.js)
-// Dazu kann jeder im Shop einen Beruf kaufen (Holzfäller, Minengräber): Bonus beim Abbauen (abbau.js).
+// Dazu kann jeder im Shop einen Beruf kaufen (Holzfäller, Minengräber, Winterdienst): Bonus beim Abbauen (abbau.js).
 // Der Rang steht farbig neben dem Namen über dem Kopf.
 //
 // Speicher (Welt): geld:berufe { <id>: Amt }, geld:gewerbe { <id>: gekaufter Beruf }
 
 import { world } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
-import { GEWERBE } from "./config.js";
+import { ADMIN_SCHERZ, GEWERBE } from "./config.js";
 import { abbuchen, bekannteSpieler, fehler, fmt, geldGesperrt, istOperator, ladeJson, onlineSpieler, speichereJson, stand, zeige } from "./konto.js";
 import { kasse, setzeKasse } from "./steuern.js";
 
@@ -75,7 +75,7 @@ function vergebeAmt(z, key) {
 }
 
 const AUFGABE = {
-  bankdirektor: "§fDu leitest die Bank: Kredite, Anträge und Banknutzung verweigern. Alles unter §e/bank§f → Bank-Verwaltung.",
+  bankdirektor: "§fDu leitest die Bank: Kredite, Anträge und Banknutzung verweigern. Alles unter §e/bank§f → Bank-Verwaltung. Du bekommst einen Schnurrbart und die Kreditkarte: Automat anklicken = drehen, in der Luft benutzen = zur Bank.",
   richter: "§fDu bearbeitest Anklagen und führst Verhandlungen: §e/gericht§f, §e/gericht eröffnen§f, §e/gericht beenden§f. Du bekommst Perücke und Hammer.",
   buergermeister: "§fDu bearbeitest Anträge mit §e/antraege§f. Für deine Amtszeit bekommst du einen Zylinder.",
   spieler: "§fDu bist wieder normaler Spieler.",
@@ -117,7 +117,11 @@ export async function aemterMenue(p, zurueck) {
 
 // ---------- Berufe kaufen (Shop → Kaufen → Berufe) ----------
 
-const nutzen = (g) => (g.stamm ? `+${fmt(g.stamm)} pro Holzstamm` : `+${fmt(g.erz)} pro Erz, +${fmt(g.stein)} pro Stein`);
+const nutzen = (g) => {
+  if (g.stamm) return `+${fmt(g.stamm)} pro Holzstamm`;
+  if (g.schnee) return `+${fmt(g.schnee)} pro Schnee und Eis, Wintermütze`;
+  return `+${fmt(g.erz)} pro Erz, +${fmt(g.stein)} pro Stein`;
+};
 
 export async function berufKaufen(p, zurueck) {
   if (geldGesperrt(p)) return;
@@ -133,9 +137,16 @@ export async function berufKaufen(p, zurueck) {
       ].join("\n")
     );
   for (const [key, g] of liste) f.button(`${g.name} – ${key === jetzt ? "§2hast du" : `§2${fmt(g.preis)}`}\n§8${nutzen(g)}`);
+  f.button(`§cAdmin§r – §2${fmt(ADMIN_SCHERZ)}\n§8Sonderangebot!`);
   f.button("§7« Zurück");
   const r = await zeige(f, p);
   if (!r || r.canceled || r.selection === undefined) return;
+  if (r.selection === liste.length) {
+    // Scherz: Das Geld ist weg, sonst passiert nichts
+    if (!abbuchen(p, ADMIN_SCHERZ)) return fehler(p, `Admin kostet ${fmt(ADMIN_SCHERZ)}, du hast ${fmt(stand(p))} Bargeld.`);
+    setzeKasse(kasse() + ADMIN_SCHERZ);
+    return p.sendMessage("§cAusverkauft");
+  }
   const wahl = liste[r.selection];
   if (!wahl) return zurueck?.(p);
   const [key, g] = wahl;

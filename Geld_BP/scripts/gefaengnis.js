@@ -16,6 +16,7 @@ let haft = {};
 const speichern = () => speichereJson(world, K_HAFT, haft);
 const ort = () => ladeJson(world, K_ORT, null);
 export const gefaengnisBereit = () => ort() !== null;
+export const istGefangen = (p) => haft[p.id] !== undefined;
 
 const hier = (p) => ({ x: p.location.x, y: p.location.y, z: p.location.z, dim: p.dimension.id });
 const bringe = (p, o) => p.teleport({ x: o.x, y: o.y, z: o.z }, { dimension: world.getDimension(o.dim) });

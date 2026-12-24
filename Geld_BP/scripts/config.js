@@ -54,6 +54,7 @@ export const SHOP = [
       { id: "minecraft:experience_bottle", name: "Erfahrungsfläschchen", preis: 5, bild: "items/experience_bottle" },
       { id: "minecraft:ender_pearl", name: "Enderperle", preis: 10, bild: "items/ender_pearl" },
       { id: "minecraft:leather", name: "Leder", preis: 3, bild: "items/leather" },
+      { id: "geld:kuscheltier", name: "Creeper-Kuscheltier", preis: 50, bild: "items/geld_kuscheltier" },
       { id: "minecraft:ink_sac", name: "Tintensack", preis: 4, bild: "items/dye_powder_black" },
       { id: "minecraft:glow_ink_sac", name: "Leuchttintensack", preis: 6, bild: "items/dye_powder_glow" },
       { id: "minecraft:book", name: "Buch", preis: 6, bild: "items/book_normal" },
@@ -264,7 +265,9 @@ export const ESSEN = {
 export const GEWERBE = {
   holzfaeller: { name: "Holzfäller", farbe: "§a", preis: 10000, stamm: 7 }, // 9 $ im Shop + 7 $ = 16 $
   minengraeber: { name: "Minengräber", farbe: "§b", preis: 15000, erz: 8, stein: 1 },
+  winterdienst: { name: "Winterdienst", farbe: "§f", preis: 7000, schnee: 4 }, // Schnee und Eis, dazu die Wintermütze
 };
+export const ADMIN_SCHERZ = 10; // „Admin“ im Berufe-Menü: kostet Geld, ist aber immer ausverkauft
 
 // ---------- Gericht ----------
 export const GERICHT = {

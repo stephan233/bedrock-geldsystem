@@ -21,6 +21,7 @@ import { kasse, setzeKasse } from "./steuern.js";
 import { gutscheineZaehlen, alleEinloesen } from "./gutscheine.js";
 import { offeneAntraege, antraegeVerwaltung } from "./antraege.js";
 import { istBankdirektor, istBuergermeister } from "./berufe.js";
+import { standortFestlegen } from "./kreditkarte.js";
 
 export const TAG_BEAUFTRAGT = `${NAMEN.speicher}_beauftragt`;
 const K_BANK = `${NAMEN.speicher}:bank`;
@@ -523,13 +524,14 @@ export async function verwaltung(p) {
   f.button(`§9Anträge${offen ? ` §e(${offen} offen)` : ""}`);
   f.button("§cBanknutzung verweigern/erlauben");
   f.button("Meldungen anzeigen");
-  if (darfZins) f.button("Kreditzinsen einstellen");
+  if (darfZins) f.button("Kreditzinsen einstellen").button("Standort der Bank hier festlegen\n§8Ziel der Kreditkarte");
   const r = await zeige(f, p);
   if (!r || r.canceled) return;
   if (r.selection === mitAntrag.length) return antraegeVerwaltung(p, verwaltung);
   if (r.selection === mitAntrag.length + 1) return nutzungVerweigern(p);
   if (r.selection === mitAntrag.length + 2) return adminInfo(p);
   if (r.selection === mitAntrag.length + 3) return kreditzinsEinstellen(p);
+  if (r.selection === mitAntrag.length + 4) return standortFestlegen(p);
   const [id] = mitAntrag[r.selection];
   return kreditAntragEntscheiden(p, id, verwaltung);
 }
