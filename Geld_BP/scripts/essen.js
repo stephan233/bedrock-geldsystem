@@ -38,34 +38,40 @@ async function bestellen(p, x) {
   const haltung = x.fleisch ? ESSEN.haltung[Number(r.formValues?.[1] ?? 0)] : undefined;
   const name = haltung ? `${x.name} (${haltung})` : x.name;
 
+  const getraenk = menue ? ESSEN.getraenke[Number(r.formValues?.[x.fleisch ? 2 : 1] ?? 0)] : undefined;
+  gibGericht(p, x, anzahl, haltung ? name : undefined, getraenk);
+  p.sendMessage(`§aGuten Appetit! §e${anzahl}× ${name}${getraenk ? ` mit ${getraenk.name}` : ""}§a für §e${fmt(kosten)}§a. Kontostand: ${fmt(stand(p))}`);
+}
+
+/** Essen ausgeben (auch im Restaurant): Gericht, Getränk, Kerze oder Messer. `name`: eigener Item-Name. */
+export function gibGericht(p, x, anzahl, name, getraenk) {
   let rest = anzahl;
   const max = new ItemStack(x.id).maxAmount;
   while (rest > 0) {
     const s = new ItemStack(x.id, Math.min(max, rest));
     rest -= s.amount;
-    if (haltung) s.nameTag = `§r${name}`;
+    if (name) s.nameTag = `§r${name}`;
     gibStack(p, s);
   }
-  const getraenk = menue ? ESSEN.getraenke[Number(r.formValues?.[x.fleisch ? 2 : 1] ?? 0)] : undefined;
   if (getraenk) gibItems(p, getraenk.id, anzahl);
   if (x.dazu) gibItems(p, x.dazu, anzahl);
-  if (menue && !x.dazu) {
+  if (x.id.startsWith("geld:menue_") && (x.gang ?? "hauptgericht") === "hauptgericht") {
     const messer = new ItemStack(ESSEN.besteck);
     messer.nameTag = "§rMesser";
     gibStack(p, messer);
   }
-  p.sendMessage(`§aGuten Appetit! §e${anzahl}× ${name}${getraenk ? ` mit ${getraenk.name}` : ""}§a für §e${fmt(kosten)}§a. Kontostand: ${fmt(stand(p))}`);
 }
 
 // ---------- Wirkung beim Essen und Trinken ----------
 
 const SCHLECHT = new Set([
   "poison", "fatal_poison", "wither", "hunger", "nausea", "blindness", "darkness", "slowness", "mining_fatigue", "weakness",
-  "levitation", "bad_omen", "trial_omen", "raid_omen", "infested", "oozing", "weaving", "wind_charged",
+  "levitation", "bad_omen", "trial_omen", "raid_omen", "infested", "oozing", "weaving", "wind_charged", "freezing",
 ]);
 
 const WIRKUNG = {
   "geld:kohla": (p) => p.addEffect("speed", 200, { amplifier: 5 }),
+  "geld:kohla_eis": (p) => p.addEffect("freezing", 200, { amplifier: 0 }),
   "geld:rote_kuh": (p) => {
     p.addEffect("levitation", 200, { amplifier: 0 }); // wie beim Shulker
     system.runTimeout(() => {

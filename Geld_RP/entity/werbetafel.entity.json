@@ -1,0 +1,32 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "geld:werbetafel",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "haus": "textures/entity/tafel/haus",
+        "schloss": "textures/entity/tafel/schloss",
+        "insel": "textures/entity/tafel/insel",
+        "wald": "textures/entity/tafel/wald",
+        "berge": "textures/entity/tafel/berge",
+        "diamant": "textures/entity/tafel/diamant",
+        "schwerter": "textures/entity/tafel/schwerter",
+        "essen": "textures/entity/tafel/essen",
+        "tiere": "textures/entity/tafel/tiere",
+        "geld": "textures/entity/tafel/geld",
+        "schiff": "textures/entity/tafel/schiff",
+        "herz": "textures/entity/tafel/herz"
+      },
+      "geometry": {
+        "klein": "geometry.geld_werbetafel_klein",
+        "gross": "geometry.geld_werbetafel_gross"
+      },
+      "render_controllers": [
+        "controller.render.geld_werbetafel"
+      ]
+    }
+  }
+}

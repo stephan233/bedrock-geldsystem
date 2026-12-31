@@ -1,0 +1,22 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:item": {
+    "description": {
+      "identifier": "geld:sitzkissen",
+      "menu_category": {
+        "category": "construction"
+      }
+    },
+    "components": {
+      "minecraft:icon": {
+        "textures": {
+          "default": "geld_sitzkissen"
+        }
+      },
+      "minecraft:display_name": {
+        "value": "Sitzkissen"
+      },
+      "minecraft:max_stack_size": 16
+    }
+  }
+}

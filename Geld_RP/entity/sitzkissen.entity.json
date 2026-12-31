@@ -1,0 +1,20 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "geld:sitzkissen",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/geld_sitzkissen"
+      },
+      "geometry": {
+        "default": "geometry.geld_sitzkissen"
+      },
+      "render_controllers": [
+        "controller.render.geld_geschenk"
+      ]
+    }
+  }
+}

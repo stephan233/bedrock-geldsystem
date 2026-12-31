@@ -6,6 +6,7 @@
 import { world, system } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
 import { GERICHT } from "./config.js";
+import { laufendeStrafen, strafeBeenden } from "./strafen.js";
 import { fehler, istOperator, ladeJson, speichereJson, onlineSpieler, zeige } from "./konto.js";
 
 const K_ORT = "geld:gefaengnis";
@@ -85,6 +86,7 @@ export async function gefaengnisMenue(p) {
   if (!istOperator(p)) return fehler(p, "Nur für Operatoren.");
   const o = ort();
   const ids = Object.keys(haft);
+  const strafen = laufendeStrafen();
   const f = new ActionFormData()
     .title("§cGefängnis")
     .body(
@@ -92,15 +94,22 @@ export async function gefaengnisMenue(p) {
         o ? `Ort: ${Math.floor(o.x)}, ${Math.floor(o.y)}, ${Math.floor(o.z)} (${o.dim.replace("minecraft:", "")})` : "§eEs gibt noch kein Gefängnis. Stell dich in die Zelle und leg den Ort fest.",
         `§7Gefangene dürfen sich ${GERICHT.gefaengnisRadius} Blöcke in jede Richtung bewegen.`,
         ids.length ? "§fGefangene anklicken = freilassen." : "§7Niemand sitzt ein.",
+        strafen.length ? "§fExil und Sperren anklicken = beenden." : "",
       ].join("\n")
     )
     .button("§6Gefängnis hier festlegen");
   for (const id of ids) f.button(`${haft[id].name}\n§8noch ${zeit(haft[id].rest)} – freilassen`);
+  for (const s of strafen) f.button(`${s.name}\n§8${s.art === "exil" ? "Exil" : "Sperre"}, noch ${s.rest} – beenden`);
   const r = await zeige(f, p);
   if (!r || r.canceled || r.selection === undefined) return;
   if (r.selection === 0) {
     speichereJson(world, K_ORT, hier(p));
     return p.sendMessage("§aGefängnis festgelegt: genau hier.");
+  }
+  const s = strafen[r.selection - 1 - ids.length];
+  if (s) {
+    strafeBeenden(s.id, s.art);
+    return p.sendMessage(`§a${s.name}: ${s.art === "exil" ? "Exil" : "Sperre"} beendet${onlineSpieler(s.id) ? "" : " (wirkt beim nächsten Einloggen)"}.`);
   }
   const id = ids[r.selection - 1];
   const name = haft[id]?.name;

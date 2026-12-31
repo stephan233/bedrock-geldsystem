@@ -12,6 +12,7 @@
 
 import { world, system, ItemStack, Player, SignSide } from "@minecraft/server";
 import { ModalFormData } from "@minecraft/server-ui";
+import { darfBauen, istGeschuetzt } from "./bereiche.js";
 import {
   ladeJson,
   speichereJson,
@@ -33,9 +34,17 @@ import {
   zeige, geldGesperrt } from "./konto.js";
 
 const TRUHEN = new Set(["minecraft:chest", "minecraft:trapped_chest", "minecraft:barrel"]);
-const istTruhe = (b) => !!b && TRUHEN.has(b.typeId);
-const istRahmen = (b) => !!b && (b.typeId === "minecraft:frame" || b.typeId === "minecraft:glow_frame");
-const istSchild = (b) => !!b && b.typeId.endsWith("sign");
+const istTruhe = (b) => TRUHEN.has(typ(b));
+const istRahmen = (b) => typ(b) === "minecraft:frame" || typ(b) === "minecraft:glow_frame";
+/** Der Nachbarblock kann in einem nicht geladenen Gebiet liegen, dann gibt es keinen Typ. */
+function typ(b) {
+  try {
+    return b?.typeId ?? "";
+  } catch {
+    return "";
+  }
+}
+const istSchild = (b) => typ(b).endsWith("sign");
 
 const K_TRUHE = "geld:truhe:"; // Truhe → Besitzer (wer sie gesetzt hat)
 const K_SCHILD = "geld:schild:"; // Shop-Schild → { owner, truhe }
@@ -84,6 +93,12 @@ function angebot(schild) {
   return undefined;
 }
 const preisVon = (schild) => angebot(schild)?.preis;
+
+/** Schild oder Truhe eines Truhen-Shops: Klicks regelt dieses Modul, auch im geschützten Bereich. */
+export function istShopTeil(block) {
+  if (istSchild(block)) return ladeJson(world, K_SCHILD + key(block), null) !== null;
+  return istTruhe(block) && shopVonTruhe(block) !== undefined;
+}
 
 /** Aktiver Shop zu einer Truhe (auch über die zweite Hälfte einer Doppeltruhe). */
 function shopVonTruhe(truhe) {
@@ -374,7 +389,7 @@ function initRahmen() {
     onlineSpieler(shop.owner.id)?.sendMessage(`§e${p.name} hat das Muster aus deinem Rahmen geschlagen. Leg es neu hinein, sonst ist der Ankauf zu.`);
   });
   world.beforeEvents.playerBreakBlock.subscribe((ev) => {
-    if (!istRahmen(ev.block)) return;
+    if (!istRahmen(ev.block) || !darfBauen(ev.player, ev.block)) return;
     const p = ev.player;
     const b = ev.block;
     const shop = fremderShop(b, p);
@@ -454,6 +469,7 @@ export function initTruhen() {
 
   world.beforeEvents.playerBreakBlock.subscribe((ev) => {
     const { block, player: p } = ev;
+    if (!darfBauen(p, block)) return; // bereiche.js bricht das Abbauen ab
     if (istSchild(block)) {
       const sk = key(block);
       const info = ladeJson(world, K_SCHILD + sk, null);
@@ -481,6 +497,7 @@ export function initTruhen() {
   world.beforeEvents.explosion.subscribe((ev) => {
     const bloecke = ev.getImpactedBlocks();
     const geschuetzt = (b) =>
+      istGeschuetzt(b) ||
       (istSchild(b) && ladeJson(world, K_SCHILD + key(b), null) !== null) || (istTruhe(b) && shopVonTruhe(b) !== undefined) ||
       (istRahmen(b) && !!truheZuRahmen(b) && shopVonTruhe(truheZuRahmen(b)) !== undefined);
     const rest = bloecke.filter((b) => !geschuetzt(b));

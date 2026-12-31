@@ -16,11 +16,18 @@
                 "§lDas Geldsystem§r\n\nHier kannst du Geld verdienen, handeln, arbeiten und abstimmen.\n\nDu startest mit 100 $. Dein Kontostand steht rechts am Rand.\n\nAlle Befehle: /geldhilfe",
                 "§lShop§r\n\nBenutze den Geldbeutel oder tippe /shop.\n\nDort kannst du Items kaufen und verkaufen, Geldbündel oder Geldkoffer holen und Essen bestellen. Zu jedem Menü gibt es ein Getränk mit Wirkung.",
                 "§lGeld schicken§r\n\n/pay Anna 50\nschickt Anna 50 $.\n\n/swap Anna 300\nbietet Anna das Item in deiner Hand für 300 $ an.\n\n/code <Code>\nlöst Geschenk-Codes ein.",
+                "§lNachrichten§r\n\n/msg Anna Hallo\nNur Anna sieht es.\n\n/whisper Anna\nFlüstern: Fenster für den Text.\n\n/werbung\nBiete allen etwas an.",
                 "§lTruhen-Shop§r\n\nSchild an deine Truhe, darauf:\nPreis: 10\nAndere kaufen dann bei dir.\n\nAnkaufen: Rahmen an die Truhe, Muster hinein, aufs Schild:\nAnkauf: 5",
                 "§lBank§r\n\n/bank oder Geldautomat anklicken.\n\nKonten mit Zinsen, Einzahlen, Abheben und Kredite. Zahl Kredite pünktlich zurück, sonst wirst du gepfändet!",
-                "§lBerufe§r\n\nShop > Kaufen > Berufe\n\nHolzfäller, Minengräber und Winterdienst bekommen beim Abbauen Geld dazu.\n\nÄmter wie Richter vergeben die Operatoren.",
+                "§lBerufe§r\n\nShop > Kaufen > Berufe\n\nHolzfäller, Minengräber, Winterdienst: Geld beim Abbauen\n\nFischer: Geld beim Angeln\n\nRestaurantbetreiber: eigenes Lokal, /restaurant\n\nMakler: verkauft für andere, /makler",
+                "§lÄmter§r\n\nVergeben die Operatoren:\n\nBürgermeister, Richter, Bankdirektor, Weihnachtsmann\n\nJournalist: schreibt die Zeitung\n\nGesundheitsamt: prüft und schließt Restaurants",
                 "§lGericht§r\n\nHat dir jemand etwas getan?\nShop > Kaufen > Anklage\n\nDeine Fälle: /gericht\n\n§lAnträge§r\n\nZum Beispiel ein eigener Geldautomat:\nShop > Kaufen > Beantragen",
-                "§lGruppentruhe§r\n\nSchleich dich an eine Endertruhe und klick sie an. Dort teilst du eine Truhe mit Freunden.\n\n§lAbstimmen§r\n\nLäuft eine Abstimmung: /abstimmen\n\nViel Spaß!"
+                "§lGruppentruhe§r\n\nSchleich dich an eine Endertruhe und klick sie an. Dort teilst du eine Truhe mit Freunden.\n\n§lAbstimmen§r\n\nLäuft eine Abstimmung: /abstimmen",
+                "§lStrukturen§r\n\nShop > Kaufen > Strukturen\n\nKauf die Koordinaten von Dörfern, Tempeln und mehr.\n\nDie Karte zeigt dir in der Hand Richtung und Entfernung.\n\nGekauftes: „Meine Strukturen“",
+                "§lBereiche§r\n\n/claim sichert 50 x 50 Blöcke um dich herum für 1.000 $. Andere können dort nichts bauen, abbauen oder aus Truhen nehmen.\n\nDu kannst Freunde mitbauen lassen, vergrößern und verkaufen.",
+                "§lMakler§r\n\n/makler\n\nEr verkauft Items und Grundstücke für dich und bekommt 10 %.\n\nDort findest du auch alle Angebote. Werbetafeln kannst du anklicken.",
+                "§lTierheim§r\n\nKlick einen Tierpfleger an und adoptiere ein Tier.\n\nDu bekommst eine Transportbox: Klick damit auf den Boden.\n\nFische nur im Wasser freilassen!",
+                "§lNoch mehr§r\n\n/clan – Clans mit Konto, Truhe und Treffen\n\n/zeitung – Zeitungen lesen\n\n/lokale – Essen gehen: auf ein Sitzkissen setzen und bestellen\n\n/restaurant – dein eigenes Lokal\n\nViel Spaß!"
               ]
             }
           ]

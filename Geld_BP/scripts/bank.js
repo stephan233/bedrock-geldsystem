@@ -7,6 +7,7 @@
 //   bank:kredite         { <id>: { name, sb, betrag, offen, start, frist, antrag } }
 //   bank:pfand           { <id>: true }  Items werden beim nächsten Einloggen gepfändet
 //   bank:hinweise        { <id>: [text] } Nachrichten für Spieler, die offline waren
+//   bank:staatskredit    was die Bank der Staatskasse schuldet
 //   bank:meldungen       { n, liste: [{ n, t }] } für Admins und Bankbeauftragte
 
 import { world, system } from "@minecraft/server";
@@ -32,6 +33,7 @@ const K_HINWEISE = `${NAMEN.speicher}:hinweise`;
 const K_MELDUNGEN = `${NAMEN.speicher}:meldungen`;
 const K_VERWEIGERT = `${NAMEN.speicher}:verweigert`; // { <id>: { name, grund, von } }
 const K_KREDITZINS = `${NAMEN.speicher}:kreditzins`; // Prozent, einmalig beim Aufnehmen
+const K_STAAT = `${NAMEN.speicher}:staatskredit`;
 const K_TAG = `${NAMEN.speicher}:tag`;
 const K_GESEHEN = `${NAMEN.speicher}:gesehen`;
 const K_GELESEN = `${NAMEN.speicher}:gelesen`; // Spieler-Eigenschaft: letzte gelesene Meldung
@@ -40,6 +42,13 @@ const B = `§2${BANK.kurz}§r`;
 const heute = () => world.getDay();
 export const bankStand = () => ladeZahl(K_BANK, 0);
 const setzeBank = (n) => speichereZahl(K_BANK, Math.max(0, Math.floor(n)));
+/** /pay bank: Spieler zahlt Bargeld an die Bank. */
+export function anBankZahlen(p, betrag) {
+  if (!abbuchen(p, betrag)) return false;
+  setzeBank(bankStand() + betrag);
+  melde(`${p.name} hat ${fmt(betrag)} an die Bank gezahlt.`);
+  return true;
+}
 export const istBankler = (p) => istOperator(p) || p.hasTag(TAG_BEAUFTRAGT) || istBankdirektor(p);
 
 // ---------- Kunden ----------
@@ -58,6 +67,17 @@ function kundeVon(p) {
   return k;
 }
 const summeKonten = (k) => k.konten.reduce((s, x) => s + x.stand, 0);
+
+/** Für Operatoren (zugriff.js): Konten ansehen und ändern. Geändert wird nur, wenn der Stand noch `alt` ist. */
+export const bankkonten = (id) => ladeKunde(id).konten;
+export function setzeBankkonto(id, nr, alt, neu) {
+  const k = ladeKunde(id);
+  const kt = k.konten.find((x) => x.nr === nr);
+  if (kt?.stand !== alt) return false;
+  kt.stand = neu;
+  speichereKunde(id, k);
+  return true;
+}
 
 function alleKundenIds() {
   return world
@@ -513,6 +533,7 @@ export async function verwaltung(p) {
   for (const id of ids) einlagen += summeKonten(ladeKunde(id));
   const body = [
     `Konto der Bank: §a${fmt(bankStand())}`,
+    ...(ladeZahl(K_STAAT, 0) > 0 ? [`§cSchulden beim Staat: ${fmt(ladeZahl(K_STAAT, 0))}`] : []),
     `§fKunden: ${ids.length} · Einlagen gesamt: §a${fmt(einlagen)}`,
     `§fKredite: ${Object.keys(alle).length} · Zinsen für neue Kredite: §e${ladeZahl(K_KREDITZINS, 0)} %`,
     ...Object.values(alle).map((kr) => `§7- ${kr.name}: ${fmt(kr.offen)} offen, noch ${kr.frist - heute()} Tage${kr.antrag ? " §e(Antrag)" : ""}`),
@@ -524,7 +545,11 @@ export async function verwaltung(p) {
   f.button(`§9Anträge${offen ? ` §e(${offen} offen)` : ""}`);
   f.button("§cBanknutzung verweigern/erlauben");
   f.button("Meldungen anzeigen");
-  if (darfZins) f.button("Kreditzinsen einstellen").button("Standort der Bank hier festlegen\n§8Ziel der Kreditkarte");
+  if (darfZins) {
+    f.button("Kreditzinsen einstellen").button("Standort der Bank hier festlegen\n§8Ziel der Kreditkarte");
+    f.button(`Geld vom Staat leihen\n§8Staatskasse: ${fmt(kasse())}`);
+    if (ladeZahl(K_STAAT, 0) > 0) f.button(`Dem Staat zurückzahlen\n§8${fmt(ladeZahl(K_STAAT, 0))} offen`);
+  }
   const r = await zeige(f, p);
   if (!r || r.canceled) return;
   if (r.selection === mitAntrag.length) return antraegeVerwaltung(p, verwaltung);
@@ -532,8 +557,33 @@ export async function verwaltung(p) {
   if (r.selection === mitAntrag.length + 2) return adminInfo(p);
   if (r.selection === mitAntrag.length + 3) return kreditzinsEinstellen(p);
   if (r.selection === mitAntrag.length + 4) return standortFestlegen(p);
+  if (r.selection === mitAntrag.length + 5) return staatskredit(p, true);
+  if (r.selection === mitAntrag.length + 6) return staatskredit(p, false);
   const [id] = mitAntrag[r.selection];
   return kreditAntragEntscheiden(p, id, verwaltung);
+}
+
+/** Die Bank leiht sich Geld aus der Staatskasse oder zahlt es zurück, ohne Zinsen und Frist. */
+async function staatskredit(p, leihen) {
+  const offen0 = ladeZahl(K_STAAT, 0);
+  const b = await betragAbfragen(p, leihen ? "Geld vom Staat leihen" : "Dem Staat zurückzahlen", `Staatskasse: §a${fmt(kasse())}\n§fBank: §a${fmt(bankStand())}\n§fSchulden beim Staat: §c${fmt(offen0)}\n§fWie viel ${leihen ? "leihen" : "zurückzahlen"}?`);
+  if (b === undefined) return;
+  if (!istOperator(p) && !istBankdirektor(p)) return fehler(p, "Nur für Admins und den Bankdirektor.");
+  const offen = ladeZahl(K_STAAT, 0);
+  if (leihen) {
+    if (b > kasse()) return fehler(p, `In der Staatskasse sind nur ${fmt(kasse())}.`);
+    setzeKasse(kasse() - b);
+    setzeBank(bankStand() + b);
+    speichereZahl(K_STAAT, offen + b);
+    return melde(`${p.name} hat für die Bank ${fmt(b)} vom Staat geliehen (Schulden: ${fmt(offen + b)}).`, true);
+  }
+  const z = Math.min(b, offen);
+  if (z < 1) return fehler(p, "Die Bank hat keine Schulden beim Staat.");
+  if (z > bankStand()) return fehler(p, `Die Bank hat nur ${fmt(bankStand())}.`);
+  setzeBank(bankStand() - z);
+  setzeKasse(kasse() + z);
+  speichereZahl(K_STAAT, offen - z);
+  return melde(`${p.name} hat dem Staat ${fmt(z)} zurückgezahlt (Schulden: ${fmt(offen - z)}).`, true);
 }
 
 async function kreditzinsEinstellen(p) {

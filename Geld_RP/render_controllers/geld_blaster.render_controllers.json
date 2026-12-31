@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "render_controllers": {
+    "controller.render.geld_blaster": {
+      "geometry": "geometry.geld_blaster",
+      "materials": [
+        {
+          "*": "material.default"
+        }
+      ],
+      "textures": [
+        "texture.geld_blaster"
+      ]
+    },
+    "controller.render.geld_schuss": {
+      "geometry": "geometry.geld_schuss",
+      "materials": [
+        {
+          "*": "material.geld_schuss"
+        }
+      ],
+      "textures": [
+        "texture.geld_schuss"
+      ],
+      "ignore_lighting": true
+    }
+  }
+}

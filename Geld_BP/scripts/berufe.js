@@ -3,15 +3,20 @@
 //   Richter        Anklagen bearbeiten, Verhandlungen führen (gericht.js), trägt Perücke und Hammer
 //   Bürgermeister  Anträge bearbeiten (antraege.js), trägt den Zylinder (ausstattung.js)
 //   Weihnachtsmann verschenkt Items aus dem Shop (weihnachten.js), trägt das Kostüm
-// Dazu kann jeder im Shop einen Beruf kaufen (Holzfäller, Minengräber, Winterdienst): Bonus beim Abbauen (abbau.js).
+//   Journalist     schreibt Zeitungen und verkauft sie (zeitung.js)
+//   Gesundheitsamt schließt Restaurants, stellt Absperrband auf (restaurant.js)
+// Dazu kann jeder im Shop einen Beruf kaufen (Holzfäller, Minengräber, Winterdienst: abbau.js, Fischer: fischer.js, Restaurantbetreiber: restaurant.js, Makler: makler.js).
 // Der Rang steht farbig neben dem Namen über dem Kopf.
 //
 // Speicher (Welt): geld:berufe { <id>: Amt }, geld:gewerbe { <id>: gekaufter Beruf }
 
 import { world } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
-import { ADMIN_SCHERZ, GEWERBE } from "./config.js";
+import { ADMIN_SCHERZ, GEWERBE, MAKLER, MODULE } from "./config.js";
 import { abbuchen, bekannteSpieler, fehler, fmt, geldGesperrt, istOperator, ladeJson, onlineSpieler, speichereJson, stand, zeige } from "./konto.js";
+import { clanKuerzel } from "./clans.js";
+import { maklerAufgeben } from "./makler.js";
+import { restaurantAufgeben } from "./restaurant.js";
 import { kasse, setzeKasse } from "./steuern.js";
 
 const K_BERUFE = "geld:berufe";
@@ -21,6 +26,8 @@ export const BERUFE = {
   richter: { name: "Richter", farbe: "§d" },
   buergermeister: { name: "Bürgermeister", farbe: "§6" },
   weihnachtsmann: { name: "Weihnachtsmann", farbe: "§c" },
+  journalist: { name: "Journalist", farbe: "§5" },
+  gesundheitsamt: { name: "Gesundheitsamt", farbe: "§4" },
   spieler: { name: "Spieler", farbe: "§7" },
 };
 const OPERATOR = "§cOperator";
@@ -32,6 +39,8 @@ export const berufVon = (p) => alle()[p.id] ?? "spieler";
 export const istRichter = (p) => berufVon(p) === "richter";
 export const istBuergermeister = (p) => berufVon(p) === "buergermeister";
 export const istBankdirektor = (p) => berufVon(p) === "bankdirektor";
+export const istGesundheitsamt = (p) => berufVon(p) === "gesundheitsamt";
+export const istJournalist = (p) => berufVon(p) === "journalist";
 export const istWeihnachtsmann = (p) => berufVon(p) === "weihnachtsmann";
 
 let gewerbe;
@@ -49,7 +58,7 @@ export function rang(p) {
 }
 
 export function zeigeRang(p) {
-  const neu = `§f${p.name} §7| ${rang(p)}`;
+  const neu = `§f${p.name}${clanKuerzel(p)} §7| ${rang(p)}`;
   if (p.nameTag !== neu) p.nameTag = neu;
 }
 
@@ -82,6 +91,8 @@ const AUFGABE = {
   richter: "§fDu bearbeitest Anklagen und führst Verhandlungen: §e/gericht§f, §e/gericht eröffnen§f, §e/gericht beenden§f. Du bekommst Perücke und Hammer.",
   buergermeister: "§fDu bearbeitest Anträge mit §e/antraege§f. Für deine Amtszeit bekommst du einen Zylinder.",
   weihnachtsmann: "§fDu verschenkst Items an andere Spieler: §e/shop§f → Geschenk verschicken. Du bekommst das Kostüm. Trägst du eine Rüstung, liegt es im Inventar.",
+  journalist: "§fDu schreibst die Zeitung: §e/zeitung§f → Redaktion. Verkaufspreis und Trinkgeld gehören dir.",
+  gesundheitsamt: "§fDu prüfst Restaurants: §e/shop§f → Gesundheitsamt. Du kannst sie mit Grund und Dauer schließen und bekommst dort Absperrband.",
   spieler: "§fDu bist wieder normaler Spieler.",
 };
 
@@ -124,20 +135,23 @@ export async function aemterMenue(p, zurueck) {
 const nutzen = (g) => {
   if (g.stamm) return `+${fmt(g.stamm)} pro Holzstamm`;
   if (g.schnee) return `+${fmt(g.schnee)} pro Schnee und Eis, Wintermütze`;
+  if (g.fisch) return `+${fmt(g.fisch)} pro geangeltem Fisch, Fischerhut`;
+  if (g === GEWERBE.makler) return `${MAKLER.anteil} % von jedem Verkauf, Hemd und Krawatte`;
+  if (g.erz === undefined) return "eigenes Restaurant, Kochmütze und Kochlöffel";
   return `+${fmt(g.erz)} pro Erz, +${fmt(g.stein)} pro Stein`;
 };
 
 export async function berufKaufen(p, zurueck) {
   if (geldGesperrt(p)) return;
   const jetzt = gewerbeVon(p);
-  const liste = Object.entries(GEWERBE);
+  const liste = Object.entries(GEWERBE).filter(([key]) => MODULE[key] !== false);
   const f = new ActionFormData()
     .title("Berufe")
     .body(
       [
         `Kontostand: §a${fmt(stand(p))}`,
         `§fDein Beruf: ${jetzt ? GEWERBE[jetzt].farbe + GEWERBE[jetzt].name : "§7keiner"}`,
-        "§7Den Bonus bekommst du sofort beim Abbauen. Von Spielern gesetzte Blöcke zählen nicht. Du kannst nur einen Beruf haben, ein Wechsel kostet den vollen Preis.",
+        "§7Den Bonus bekommst du sofort. Von Spielern gesetzte Blöcke zählen nicht. Du kannst nur einen Beruf haben, ein Wechsel kostet den vollen Preis.",
       ].join("\n")
     );
   for (const [key, g] of liste) f.button(`${g.name} – ${key === jetzt ? "§2hast du" : `§2${fmt(g.preis)}`}\n§8${nutzen(g)}`);
@@ -158,7 +172,7 @@ export async function berufKaufen(p, zurueck) {
   if (jetzt) {
     const q = new ActionFormData()
       .title("Beruf wechseln?")
-      .body(`Du bist dann nicht mehr ${GEWERBE[jetzt].name}. Der alte Preis wird nicht erstattet.`)
+      .body(`Du bist dann nicht mehr ${GEWERBE[jetzt].name}. Der alte Preis wird nicht erstattet.${jetzt === "restaurant" ? " Dein Restaurant schließt, die Kasse bekommst du ausgezahlt, der Vorrat ist weg." : ""}${jetzt === "makler" ? " Deine Kunden bekommen ihre Aufträge zurück, deine Werbetafeln werden abgenommen." : ""}`)
       .button(`§2Wechseln für ${fmt(g.preis)}`)
       .button("Abbrechen");
     const rq = await zeige(q, p);
@@ -166,8 +180,10 @@ export async function berufKaufen(p, zurueck) {
   }
   if (!abbuchen(p, g.preis)) return fehler(p, `${g.name} kostet ${fmt(g.preis)}, du hast ${fmt(stand(p))} Bargeld.`);
   setzeKasse(kasse() + g.preis);
+  if (jetzt === "restaurant") restaurantAufgeben(p);
+  if (jetzt === "makler") maklerAufgeben(p);
   alleGewerbe()[p.id] = key;
   speichereJson(world, K_GEWERBE, alleGewerbe());
   zeigeRang(p);
-  p.sendMessage(`§aDu bist jetzt ${g.farbe}${g.name}§a! ${nutzen(g)}.`);
+  p.sendMessage(`§aDu bist jetzt ${g.farbe}${g.name}§a! ${nutzen(g)}.${key === "restaurant" ? " Los geht es mit §e/restaurant§a." : ""}${key === "makler" ? " Dein Büro: §e/makler§a." : ""}`);
 }

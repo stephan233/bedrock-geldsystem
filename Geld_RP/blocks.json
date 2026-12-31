@@ -8,5 +8,20 @@
   },
   "geld:kuscheltier": {
     "sound": "cloth"
+  },
+  "geld:kuschel_schattenling": {
+    "sound": "cloth"
+  },
+  "geld:kuschel_hai": {
+    "sound": "cloth"
+  },
+  "geld:kuschel_wolf": {
+    "sound": "cloth"
+  },
+  "geld:kuschel_schwein": {
+    "sound": "cloth"
+  },
+  "geld:absperrband": {
+    "sound": "cloth"
   }
 }

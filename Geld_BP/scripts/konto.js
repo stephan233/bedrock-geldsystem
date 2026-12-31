@@ -173,10 +173,10 @@ export function istOperator(p) {
 export const TAG_SPERRE_GELD = "sperre_geld";
 export const TAG_SPERRE_TP = "sperre_teleport"; // wird vom Teleport-Pack geprüft
 
-/** true (mit Meldung), wenn ein Operator dem Spieler das Geldsystem gesperrt hat. */
+/** true (mit Meldung), wenn dem Spieler das Geldsystem gesperrt ist (Operator oder Urteil). */
 export function geldGesperrt(p) {
   if (!p.hasTag(TAG_SPERRE_GELD)) return false;
-  fehler(p, "Ein Operator hat dir das Geldsystem gesperrt.");
+  fehler(p, "Das Geldsystem ist dir gerade gesperrt.");
   return true;
 }
 

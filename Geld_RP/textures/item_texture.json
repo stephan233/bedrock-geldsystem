@@ -103,6 +103,78 @@
     },
     "geld_weihnachtsbaum_klein": {
       "textures": "textures/items/geld_weihnachtsbaum_klein"
+    },
+    "geld_fischerhut": {
+      "textures": "textures/items/geld_fischerhut"
+    },
+    "geld_zeitung": {
+      "textures": "textures/items/geld_zeitung"
+    },
+    "geld_schatzkarte": {
+      "textures": "textures/items/geld_schatzkarte"
+    },
+    "geld_kochmuetze": {
+      "textures": "textures/items/geld_kochmuetze"
+    },
+    "geld_kochloeffel": {
+      "textures": "textures/items/geld_kochloeffel"
+    },
+    "geld_sitzkissen": {
+      "textures": "textures/items/geld_sitzkissen"
+    },
+    "geld_menue_klopse": {
+      "textures": "textures/items/geld_menue_klopse"
+    },
+    "geld_menue_salat": {
+      "textures": "textures/items/geld_menue_salat"
+    },
+    "geld_menue_kaesespaetzle": {
+      "textures": "textures/items/geld_menue_kaesespaetzle"
+    },
+    "geld_menue_wrap": {
+      "textures": "textures/items/geld_menue_wrap"
+    },
+    "geld_menue_kekse": {
+      "textures": "textures/items/geld_menue_kekse"
+    },
+    "geld_menue_eis_am_stiel": {
+      "textures": "textures/items/geld_menue_eis_am_stiel"
+    },
+    "geld_menue_kaiserschmarrn": {
+      "textures": "textures/items/geld_menue_kaiserschmarrn"
+    },
+    "geld_menue_chili": {
+      "textures": "textures/items/geld_menue_chili"
+    },
+    "geld_menue_crepe": {
+      "textures": "textures/items/geld_menue_crepe"
+    },
+    "geld_menue_kartoffelsuppe": {
+      "textures": "textures/items/geld_menue_kartoffelsuppe"
+    },
+    "geld_menue_linseneintopf": {
+      "textures": "textures/items/geld_menue_linseneintopf"
+    },
+    "geld_menue_kloesse": {
+      "textures": "textures/items/geld_menue_kloesse"
+    },
+    "geld_dollarschein": {
+      "textures": "textures/items/geld_dollarschein"
+    },
+    "geld_dollarmuenze": {
+      "textures": "textures/items/geld_dollarmuenze"
+    },
+    "geld_pflanzer": {
+      "textures": "textures/items/geld_pflanzer"
+    },
+    "geld_maklerhemd": {
+      "textures": "textures/items/geld_maklerhemd"
+    },
+    "geld_kohla_eis": {
+      "textures": "textures/items/geld_kohla_eis"
+    },
+    "geld_tierbox": {
+      "textures": "textures/items/geld_tierbox"
     }
   }
 }

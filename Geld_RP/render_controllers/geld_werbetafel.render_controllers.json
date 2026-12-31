@@ -1,0 +1,40 @@
+{
+  "format_version": "1.10.0",
+  "render_controllers": {
+    "controller.render.geld_werbetafel": {
+      "arrays": {
+        "textures": {
+          "Array.bilder": [
+            "Texture.haus",
+            "Texture.schloss",
+            "Texture.insel",
+            "Texture.wald",
+            "Texture.berge",
+            "Texture.diamant",
+            "Texture.schwerter",
+            "Texture.essen",
+            "Texture.tiere",
+            "Texture.geld",
+            "Texture.schiff",
+            "Texture.herz"
+          ]
+        },
+        "geometries": {
+          "Array.groesse": [
+            "Geometry.klein",
+            "Geometry.gross"
+          ]
+        }
+      },
+      "geometry": "Array.groesse[query.property('geld:gross')]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.bilder[query.property('geld:bild')]"
+      ]
+    }
+  }
+}

@@ -10,13 +10,16 @@
 import { ItemTypes, Player, system, world } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
 import { WEIHNACHT } from "./config.js";
+import { darfBauen, verboten } from "./bereiche.js";
+import { EXTRA_FIGUREN } from "./extras.js";
 import { istWeihnachtsmann } from "./berufe.js";
 import { bekannteSpieler, entferne, fehler, fmt, gibItems, inventar, istOperator, ladeJson, onlineSpieler, speichereJson, zeige } from "./konto.js";
 
 const PAKET = "geld:geschenk";
 const K_OFFEN = "geld:geschenke"; // [{ nr, an, von, id, name }]
 const K_TAG = "geld:geschenkTage"; // { <Spieler-ID>: { tag, anzahl } }
-const BAEUME = { "geld:weihnachtsbaum_gross": 6, "geld:weihnachtsbaum_klein": 3 }; // Höhe in Blöcken
+const BAEUME = { "geld:weihnachtsbaum_gross": 6, "geld:weihnachtsbaum_klein": 3, ...Object.fromEntries(Object.entries(EXTRA_FIGUREN).map(([id, x]) => [id, x.hoehe])) }; // Höhe in Blöcken
+const istBaum = (typeId) => typeId.startsWith("geld:weihnachtsbaum");
 
 // ---------- Geschenke verschicken ----------
 
@@ -190,6 +193,7 @@ function konfetti(dim, ort) {
 
 function stelleBaumAuf(p, typeId, unten) {
   if (inventar(p)?.getItem(p.selectedSlotIndex)?.typeId !== typeId) return;
+  if (!darfBauen(p, unten)) return verboten(p, unten);
   const hoehe = BAEUME[typeId];
   for (let i = 0; i < hoehe; i++) {
     let b;
@@ -198,27 +202,28 @@ function stelleBaumAuf(p, typeId, unten) {
     } catch {
       // über der Weltgrenze
     }
-    if (!b?.isAir) return fehler(p, `Hier ist zu wenig Platz. Der Baum braucht ${hoehe} Blöcke nach oben.`);
+    if (!b?.isAir) return fehler(p, `Hier ist zu wenig Platz. Es braucht ${hoehe} Blöcke nach oben.`);
   }
   const ort = unten.bottomCenter();
-  if (p.dimension.getEntities({ location: ort, maxDistance: 1.5 }).some((e) => Object.hasOwn(BAEUME, e.typeId))) return fehler(p, "Hier steht schon ein Weihnachtsbaum.");
+  if (p.dimension.getEntities({ location: ort, maxDistance: 1.5 }).some((e) => Object.hasOwn(BAEUME, e.typeId))) return fehler(p, "Hier steht schon etwas.");
   const e = p.dimension.spawnEntity(/** @type {any} */ (typeId), ort);
   e.setRotation({ x: 0, y: Math.round(p.getRotation().y / 45) * 45 });
   e.setDynamicProperty("geld:besitzer", p.id);
   if (p.getGameMode() !== "Creative") entferne(p, typeId, 1);
   p.dimension.playSound("dig.grass", ort);
-  p.sendMessage("§aDer Weihnachtsbaum steht! §7Einpacken: schleichen + anklicken.");
+  p.sendMessage("§aAufgestellt! §7Einpacken: schleichen + anklicken.");
 }
 
 function klickBaum(p, e) {
   if (!e.isValid) return;
   const op = istOperator(p);
   if (p.isSneaking) {
-    if (!op && e.getDynamicProperty("geld:besitzer") !== p.id) return fehler(p, "Das ist nicht dein Weihnachtsbaum.");
+    if (!op && e.getDynamicProperty("geld:besitzer") !== p.id) return fehler(p, "Das gehört dir nicht.");
     const typeId = e.typeId;
     e.remove();
     return gibItems(p, typeId, 1);
   }
+  if (!istBaum(e.typeId)) return p.onScreenDisplay.setActionBar("§7Einpacken: schleichen + anklicken");
   if (!op) return p.onScreenDisplay.setActionBar("§7Geschenke legt ein Operator darunter.");
   const an = e.getProperty("geld:geschenke") !== true;
   e.setProperty("geld:geschenke", an);

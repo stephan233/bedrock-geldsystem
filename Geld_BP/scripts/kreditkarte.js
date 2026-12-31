@@ -35,7 +35,7 @@ export async function karteBenutzen(p) {
   if (!o) return fehler(p, `Es ist noch kein Standort festgelegt. Stell dich in die Bank und wähle /${NAMEN.verwaltung} → Standort der Bank hier festlegen.`);
   if (!istBankdirektor(p)) return fehler(p, "Du bist nicht mehr Bankdirektor.");
   if (istGefangen(p)) return fehler(p, "Im Gefängnis geht das nicht.");
-  if (p.hasTag(TAG_SPERRE_TP)) return fehler(p, "Ein Operator hat dir das Teleportieren gesperrt.");
+  if (p.hasTag(TAG_SPERRE_TP)) return fehler(p, "Das Teleportieren ist dir gerade gesperrt.");
   p.teleport({ x: o.x, y: o.y, z: o.z }, { dimension: world.getDimension(o.dim) });
   p.sendMessage("§aWillkommen in der Bank!");
 }

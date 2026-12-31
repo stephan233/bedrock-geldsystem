@@ -34,6 +34,10 @@ GE = {k: int(v) for k, v in re.findall(r"(\w+):\s*(\d+)", gericht_src)}
 gew_src = src.split("export const GEWERBE")[1].split("};")[0]
 GW = {k: {a: int(b) for a, b in re.findall(r"(\w+): (\d+)", v)} for k, v in re.findall(r"(\w+): \{([^}]*)\}", gew_src)}
 
+block = lambda name: {k: int(v) for k, v in re.findall(r"(\w+):\s*(\d+)", src.split(f"export const {name}")[1].split("};")[0])}
+CL, MA = block("BEREICH"), block("MAKLER")
+tiere = sorted(((int(p), n) for n, p in re.findall(r'name: "([^"]+)", preis: (\d+), (?:wasser: true, )?arten', src)))
+
 NAMEN = dict(re.findall(r'(\w+):\s*"([^"]*)"', (CONFIG.parent / "namen.js").read_text(encoding="utf-8")))
 BANK, KURZ, AUTOMAT = NAMEN["bank"], NAMEN["kurz"], NAMEN["automat"]
 BANKTITEL = BANK if BANK == KURZ else f"{BANK} ({KURZ})"
@@ -52,6 +56,15 @@ def preistabelle(kname, items):
     return f"<div class='pt'><h3>{kname}</h3><table><tr><th>Item</th><th class='z'>Preis</th><th class='z'>Verkauf</th></tr>{zeilen}</table></div>"
 
 
+RE = lambda k: re.search(rf"export const RESTAURANT = .*?\b{k}: (\d+)", src, re.S)[1].replace("1000", "1.000")
+ORTE = (CONFIG.parent / "strukturen_daten.js").read_text(encoding="utf-8").split("export const ORTE")[1]
+strukt = [(n, int(p)) for k, n, p in re.findall(r'(\w+): \{ name: "([^"]+)", preis: (\d+), dim', src) if re.search(rf"\b{k}: ?\"", ORTE)]
+STRUKTUREN = "" if not strukt else (
+    "<h2><span class='nr'>20</span>Strukturen</h2><p>Shop → Kaufen → <b>Strukturen</b>: Du kaufst die Koordinaten der nächsten bekannten Struktur, die du noch nicht hast. "
+    f"Für {zahl('KARTE_PREIS'):,} $ mehr".replace(",", ".") + " gibt es eine <b>Karte</b>: In der Hand zeigt sie dir Richtung und Entfernung. Gekaufte Orte findest du jederzeit unter „Meine Strukturen“.</p><p>"
+    + " · ".join(f"{n} <b>{p:,} $</b>".replace(",", ".") for n, p in strukt) + "</p>"
+)
+TIERE = " · ".join(f"{n} <b>{fmt(p)}</b>" for p, n in tiere)
 preise = "".join(preistabelle(*k) for k in kategorien)
 
 KOPF = f"""<!DOCTYPE html>
@@ -114,7 +127,7 @@ Dann <b>Kaufen</b> oder <b>Verkaufen</b> wählen, Item aussuchen, Anzahl einstel
   <li><b>Verkaufen</b> bringt genauso viel wie Kaufen kostet. Nur wenige Items bringen weniger, weil man sie billiger selbst bauen kann. Die Preisliste steht am Ende.</li>
   <li><b>Essen bestellen:</b> fertige Menüs für 50 $ (Steak, Burger, Hähnchenbeine, Lamm, Döner, Schnitzel mit Pommes, Pizza, Nudeln mit Tomatensoße oder Pesto, Spiegelei auf Brot, Kürbissuppe, Sushirollen, Eisbecher, Geburtstagskuchen mit Kerze) oder einzelne Zutaten: Fleisch 10 $, alles andere 6 $. Bei Fleisch wählst du Bio, Freiland oder Massentierhaltung. Zu jeder Menü-Bestellung bekommst du ein Messer (Steinschwert), außer beim Kuchen. Essen kannst du nicht zurückverkaufen.</li>
   <li><b>Wirkung:</b> Jedes Gericht füllt alle 10 Hungerkeulen und heilt dich 10 Sekunden lang (nur der Kuchen ist ein normaler Kuchen).</li>
-  <li><b>Getränk dazu:</b> Zu jedem Menü wählst du eins. <b>Kohla</b> macht dich 10 Sekunden sehr schnell, mit <b>Rote Kuh</b> schwebst du 10 Sekunden nach oben und landest sanft, <b>Wasser</b> entfernt schlechte Effekte wie Gift.</li>
+  <li><b>Getränk dazu:</b> Zu jedem Menü wählst du eins. <b>Kohla</b> macht dich 10 Sekunden sehr schnell, mit <b>Rote Kuh</b> schwebst du 10 Sekunden nach oben und landest sanft, <b>Wasser</b> entfernt schlechte Effekte wie Gift, und bei <b>Kohla mit Eis</b> frierst du 10 Sekunden lang.</li>
   <li>Der Geldbeutel bleibt immer bei dir – auch nach dem Tod. Wegwerfen geht nicht. Fehlt er mal, weil dein Inventar voll war: Mach einen Platz frei, nach ein paar Sekunden ist er da.</li>
 </ul>
 
@@ -122,7 +135,7 @@ Dann <b>Kaufen</b> oder <b>Verkaufen</b> wählen, Item aussuchen, Anzahl einstel
 <div class="zwei">
   <div class="box"><h3>Geld schicken</h3>
     <span class="cmd">/pay Anna 50</span>
-    <p>Anna bekommt 50 $ von deinem Konto. Anna muss online sein; das Spiel schlägt die Namen beim Tippen vor. Mit <code>/pay Staatskasse 500</code> zahlst du an den Staat – bestätige dann die Nachfrage.</p></div>
+    <p>Anna bekommt 50 $ von deinem Konto. Anna muss online sein; das Spiel schlägt die Namen beim Tippen vor. Mit <code>/pay Staatskasse 500</code> zahlst du an den Staat, mit <code>/pay Bank 500</code> an die Bank. Wähle dann im Fenster das Ziel aus.</p></div>
   <div class="box"><h3>Item verkaufen</h3>
     <span class="cmd">/swap Anna 300</span>
     <p>Nimm das Item in die Hand. Anna bekommt ein Fenster <b>Annehmen / Ablehnen</b>. Erst wenn sie annimmt, wechseln Item und Geld – nicht vorher wegpacken!</p></div>
@@ -147,8 +160,8 @@ Auffüllen: einfach Truhe öffnen und neue Ware reinlegen. Preis ändern: Schild
 
 <h2><span class="nr">5</span>Geld zum Anfassen</h2>
 <table>
-  <tr><th>Geldbündel</th><th>Kristall</th><th>Geldbörse</th><th>Geldsack</th><th>Geldkoffer</th></tr>
-  <tr><td>{fmt(BUENDEL)}</td><td>{fmt(KRISTALL)}</td><td>{fmt(GBOERSE)}</td><td>{fmt(SACK)}</td><td>{fmt(KOFFER)}</td></tr>
+  <tr><th>Dollarmünze</th><th>Dollarschein</th><th>Geldbündel</th><th>Kristall</th><th>Geldbörse</th><th>Geldsack</th><th>Geldkoffer</th></tr>
+  <tr><td>{fmt(zahl("DOLLARMUENZE_WERT"))}</td><td>{fmt(zahl("DOLLARSCHEIN_WERT"))}</td><td>{fmt(BUENDEL)}</td><td>{fmt(KRISTALL)}</td><td>{fmt(GBOERSE)}</td><td>{fmt(SACK)}</td><td>{fmt(KOFFER)}</td></tr>
 </table>
 <p>Alle gibt es im Shop unter <b>Spezialitems</b>. So kannst du Geld als Gegenstand weitergeben oder in einer Truhe aufbewahren. Kristalle gibt es auch als Preis bei Minispielen.</p>
 <ul>
@@ -170,12 +183,21 @@ Auffüllen: einfach Truhe öffnen und neue Ware reinlegen. Preis ändern: Schild
   <tr><td><span class="cmd">/geld</span></td><td>deinen Kontostand anzeigen</td></tr>
   <tr><td><span class="cmd">/shop</span></td><td>Shop öffnen (oder Geldbeutel benutzen)</td></tr>
   <tr><td><span class="cmd">/pay &lt;spieler&gt; &lt;betrag&gt;</span></td><td>Geld überweisen</td></tr>
+  <tr><td><span class="cmd">/msg &lt;spieler&gt; &lt;text&gt;</span></td><td>Nachricht, die nur dieser Spieler sieht (gehört zu Minecraft)</td></tr>
+  <tr><td><span class="cmd">/whisper &lt;spieler&gt;</span></td><td>jemandem etwas zuflüstern, es öffnet sich ein Fenster für den Text</td></tr>
+  <tr><td><span class="cmd">/werbung</span></td><td>allen etwas anbieten, höchstens einmal pro Minute. Einfache Wörter gehen auch direkt: <span class="cmd">/werbung Holz für wenig Geld</span></td></tr>
   <tr><td><span class="cmd">/swap &lt;spieler&gt; &lt;preis&gt;</span></td><td>Item in der Hand an einen Spieler verkaufen</td></tr>
   <tr><td><span class="cmd">/code &lt;code&gt;</span></td><td>Code einlösen</td></tr>
   <tr><td><span class="cmd">/kasse</span></td><td>Staatskasse und Steuersatz</td></tr>
   <tr><td><span class="cmd">/bank</span></td><td>{BANK}: Konten, Einzahlen, Kredit</td></tr>
   <tr><td><span class="cmd">/gericht</span></td><td>deine Gerichtsfälle ansehen, Anklage erheben</td></tr>
   <tr><td><span class="cmd">/abstimmen</span></td><td>bei der laufenden Abstimmung mitmachen</td></tr>
+  <tr><td><span class="cmd">/clan</span></td><td>Clans, Clankonto, Clantruhe, Versammlung</td></tr>
+  <tr><td><span class="cmd">/zeitung</span></td><td>Zeitungen kaufen und lesen</td></tr>
+  <tr><td><span class="cmd">/lokale</span></td><td>Restaurants ansehen und hinteleportieren</td></tr>
+  <tr><td><span class="cmd">/restaurant</span></td><td>dein Restaurant verwalten oder als Mitarbeiter nachfüllen</td></tr>
+  <tr><td><span class="cmd">/claim</span></td><td>Bereich sichern, vergrößern, teilen, verkaufen; Grundstücke kaufen</td></tr>
+  <tr><td><span class="cmd">/makler</span></td><td>Angebote der Makler ansehen, etwas verkaufen lassen</td></tr>
   <tr><td><span class="cmd">/geldanzeige</span></td><td>Kontoanzeige rechts aus- oder einschalten</td></tr>
   <tr><td><span class="cmd">/geldbuch</span></td><td>Buch mit der Kurzanleitung bekommen (neue Spieler haben es schon)</td></tr>
   <tr><td><span class="cmd">/geldhilfe</span></td><td>Befehlsübersicht im Spiel</td></tr>
@@ -209,10 +231,13 @@ die im Shop mehr als {fmt(BK["pfandAb"])} wert sind, gehen an die Bank.</div>
 <p>Neben deinem Namen über dem Kopf steht farbig dein Rang, z.&nbsp;B. <i>Anna | Richter | Holzfäller</i>.</p>
 <p><b>Diese Berufe kannst du kaufen</b> (Shop → Kaufen → Berufe). Du kannst einen haben, ein Wechsel kostet neu:</p>
 <table>
-  <tr><th>Beruf</th><th>Preis</th><th>Bonus sofort beim Abbauen</th></tr>
+  <tr><th>Beruf</th><th>Preis</th><th>Bonus sofort</th></tr>
   <tr><td><b>Holzfäller</b></td><td>{fmt(GW["holzfaeller"]["preis"])}</td><td>+{fmt(GW["holzfaeller"]["stamm"])} pro Holzstamm (mit dem Verkauf für 9 $ also 16 $)</td></tr>
   <tr><td><b>Minengräber</b></td><td>{fmt(GW["minengraeber"]["preis"])}</td><td>+{fmt(GW["minengraeber"]["erz"])} pro Erz, +{fmt(GW["minengraeber"]["stein"])} pro Stein (Bruchstein zählt nicht)</td></tr>
   <tr><td><b>Winterdienst</b></td><td>{fmt(GW["winterdienst"]["preis"])}</td><td>+{fmt(GW["winterdienst"]["schnee"])} pro Schnee und Eis (Schnee von Schneegolems zählt nicht), dazu eine <b>Wintermütze</b></td></tr>
+  <tr><td><b>Fischer</b></td><td>{fmt(GW["fischer"]["preis"])}</td><td>+{fmt(GW["fischer"]["fisch"])} pro geangeltem Fisch, dazu ein großer <b>Fischerhut</b></td></tr>
+  <tr><td><b>Restaurantbetreiber</b></td><td>{fmt(GW["restaurant"]["preis"])}</td><td>eigenes Restaurant (Kapitel 16), dazu <b>Kochmütze</b> und <b>Kochlöffel</b></td></tr>
+  <tr><td><b>Makler</b></td><td>{fmt(GW["makler"]["preis"])}</td><td>{MA["anteil"]} % von jedem Verkauf (Kapitel 18), dazu <b>Hemd und Krawatte</b></td></tr>
 </table>
 <p>Blöcke, die ein Spieler gesetzt hat, bringen keinen Bonus. <b>Diese Ämter vergeben die Operatoren:</b></p>
 <table>
@@ -221,9 +246,14 @@ die im Shop mehr als {fmt(BK["pfandAb"])} wert sind, gehen an die Bank.</div>
   <tr><td><b>Richter</b></td><td>bearbeitet Anklagen, führt Verhandlungen und fällt Urteile; trägt <b>Perücke</b> und <b>Hammer</b></td></tr>
   <tr><td><b>Bürgermeister</b></td><td>bearbeitet Anträge und trägt in seiner Amtszeit einen <b>Zylinder</b></td></tr>
   <tr><td><b>Weihnachtsmann</b></td><td>verschenkt Items aus dem Shop und trägt das ganze <b>Kostüm</b> mit Bart und Bauch</td></tr>
+  <tr><td><b>Journalist</b></td><td>schreibt die Zeitung und bekommt Verkaufspreis und Trinkgeld</td></tr>
+  <tr><td><b>Gesundheitsamt</b></td><td>prüft Restaurants und kann sie schließen</td></tr>
   <tr><td><b>Operator</b></td><td>Admin des Servers</td></tr>
 </table>
-<p>Zylinder, Perücke, Schnurrbart und Wintermütze schützen wie ein <b>Netherithelm</b>, das Kostüm wie eine ganze Netheritrüstung. Alles geht nie kaputt.</p>
+<p>Zylinder, Perücke, Schnurrbart, Wintermütze, Fischerhut und Kochmütze schützen wie ein <b>Netherithelm</b>, das Weihnachtskostüm wie eine ganze Netheritrüstung, das Hemd des Maklers etwas weniger als ein Eisenharnisch. Alles geht nie kaputt.</p>
+<p><b>Kuscheltiere</b> gibt es nicht zu kaufen, nur Operatoren verschenken sie. Klick mit einem Kuscheltier auf ein Bett, dann liegt es auf dem Kissen.
+<b>Waffen:</b> Verzauberte Armbrüste sehen aus wie Blaster, mit <b>Schnellladen</b> schießen sie rot.
+<b>Werfer und Spender</b> dürfen nicht aufeinander zeigen: Sie drehen sich weg, und ist keine Seite frei, gehen sie kaputt.</p>
 
 <h2><span class="nr">11</span>Weihnachten</h2>
 <ul>
@@ -243,14 +273,62 @@ die im Shop mehr als {fmt(BK["pfandAb"])} wert sind, gehen an die Bank.</div>
   <div class="box"><h3>Recht für den Angeklagten</h3>
     <p>Der Ankläger zahlt jedem Angeklagten <b>{fmt(GE["entschaedigung"])} Entschädigung</b>.</p></div>
   <div class="box"><h3>Recht für den Ankläger</h3>
-    <p><b>Verwarnung</b> oder <b>Strafe</b>: Gefängnis, Geldstrafe, Pfändung wertvoller Items oder eine eigene Entscheidung – auch mehreres zusammen.</p></div>
+    <p><b>Verwarnung</b> oder <b>Strafe</b>: Gefängnis, Sperre, Exil, Geldstrafe, Pfändung wertvoller Items oder eine eigene Entscheidung – auch mehreres zusammen.</p></div>
 </div>
-<div class="tipp warn"><b>Gefängnis:</b> höchstens {GE["maxHaft"]} Minuten. Die Zeit läuft nur, während du online bist. Danach kommst du dorthin zurück, wo du vorher warst.</div>
+<div class="tipp warn"><b>Gefängnis:</b> höchstens {GE["maxHaft"]} Minuten. Die Zeit läuft nur, während du online bist. Danach kommst du dorthin zurück, wo du vorher warst.<br><b>Sperre:</b> Eine Zeit lang kein Teleportieren und kein Geldsystem. <b>Exil:</b> Du landest weit weg von zu Hause und bist dort zusätzlich gesperrt. Auch hier läuft die Zeit nur online, und nach dem Exil kommst du von selbst zurück.</div>
 
 <h2><span class="nr">13</span>Abstimmungen</h2>
 <p>Startet ein Operator eine Abstimmung, öffnet sich bei allen ein Stimmzettel. Später abstimmen: <span class="cmd">/abstimmen</span> oder im Shop. Jeder hat eine Stimme, die Wahl ist geheim, und nur die Operatoren sehen das Ergebnis.</p>
 
-<h2 class="seite"><span class="nr">14</span>Preisliste des Shops</h2>
+<h2><span class="nr">14</span>Clans</h2>
+<p>Alles unter <span class="cmd">/clan</span> oder im Shop → <b>Clans</b>. Du kannst bis zu <b>3 Clans gründen</b> und in höchstens <b>3 Mitglied</b> sein. Welcher neben deinem Namen steht, suchst du selbst aus.</p>
+<ul>
+  <li><b>Einladen:</b> macht der Chef, auch wenn der Spieler offline ist. Die Einladung beantwortest du mit <span class="cmd">/clan</span>.</li>
+  <li><b>Clankonto:</b> Alle dürfen einzahlen, abheben darf nur der Chef. Jede Buchung sehen alle Mitglieder, die online sind.</li>
+  <li><b>Clantruhe:</b> 27 Plätze für alle Mitglieder. Du erreichst sie auch an jeder Endertruhe (schleichen + anklicken).</li>
+  <li><b>Versammlung:</b> Jedes Mitglied kann eine einberufen. Die anderen können sich 10 Minuten lang dorthin teleportieren.</li>
+</ul>
+
+<h2><span class="nr">15</span>Zeitung</h2>
+<p>Mit <span class="cmd">/zeitung</span> oder im Shop → <b>Zeitung</b> kaufst du Ausgaben für 1 bis 300 $. <b>Online</b> kannst du sie immer wieder lesen. Von jeder Ausgabe gibt es außerdem <b>20 gedruckte Exemplare</b>:
+benutzen = lesen, auf einen Block klicken = hinlegen, dann kann sie jeder lesen. Schleichen + Klick nimmt sie wieder mit. Beim Lesen kannst du einmal bis zu 100 $ Trinkgeld geben.</p>
+
+<h2><span class="nr">16</span>Restaurants</h2>
+<p><b>Essen gehen:</b> Shop → Kaufen → <b>Lokale</b> (oder <span class="cmd">/lokale</span>) zeigt alle Restaurants mit Betreiber und Speisekarte und bringt dich hin. Setz dich dort auf ein <b>Sitzkissen</b>, dann öffnet sich die Karte zum Bestellen. Ein Getränk gehört immer dazu.</p>
+<p><b>Eigenes Restaurant:</b> Kauf den Beruf <b>Restaurantbetreiber</b>. Alles Weitere steht unter <span class="cmd">/restaurant</span>, du kannst auch den Kochlöffel benutzen:</p>
+<ol>
+  <li>Namen geben und <b>Eingang hier festlegen</b>. Dorthin teleportieren sich die Gäste, und du selbst über <span class="cmd">/restaurant</span> → <b>Hinteleportieren</b>.</li>
+  <li><b>Speisen auswählen</b> und <b>Preise festlegen</b> (1 bis {RE("maxPreis")} $).</li>
+  <li>Geld in die Kasse legen und <b>Gerichte einkaufen</b>: {RE("einkauf")} $ pro Stück. Zwölf Gerichte gibt es nur im Restaurant, zum Beispiel Königsberger Klopse, Salat, Kaiserschmarrn und Crêpe. Die Einnahmen landen in der Kasse, auch wenn du offline bist.</li>
+  <li><b>Sitzkissen</b> aufstellen, höchstens {RE("umkreis")} Blöcke vom Eingang entfernt. Es gibt sie im Shop unter „Besonderes“. Schleichen + Klick hebt sie wieder auf.</li>
+  <li><b>Mitarbeiter</b> eintragen: Sie dürfen Gerichte aus der Kasse nachkaufen und sich zum Restaurant teleportieren, sonst nichts.</li>
+</ol>
+<p>Das <b>Gesundheitsamt</b> kann ein Restaurant für eine Weile schließen. Wechselst du den Beruf, schließt dein Restaurant. Die Kasse bekommst du ausgezahlt, der Vorrat ist weg.</p>
+
+<h2><span class="nr">17</span>Bereiche und Grundstücke</h2>
+<p>Mit <span class="cmd">/claim</span> → <b>Hier sichern</b> (oder Shop → Kaufen → Bereiche und Grundstücke) gehört dir das Gebiet um dich herum: <b>{CL["breite"]} × {CL["breite"]} Blöcke, {CL["hoehe"]} hoch</b>, davon {CL["unten"]} Blöcke unter deinen Füßen. Das kostet <b>{fmt(CL["preis"])}</b>. Bereiche dürfen sich nicht überschneiden.</p>
+<ul>
+  <li><b>Geschützt:</b> Andere können dort nichts setzen, abbauen, ausschütten oder anzünden und keine Truhen, Öfen und Schilder benutzen. Auch Explosionen machen nichts kaputt. Türen, Knöpfe, Werkbänke, Geldautomaten und Truhen-Shops funktionieren für alle.</li>
+  <li><b>Mitbenutzer:</b> Wähle aus, wer bei dir mitbauen und alles benutzen darf.</li>
+  <li><b>Vergrößern:</b> {fmt(CL["proBlock"])} pro Block und Richtung (Norden, Süden, Osten, Westen, oben, unten), höchstens {CL["maxLaenge"]} Blöcke pro Seite. „Grenze zeigen“ lässt die Kanten funkeln.</li>
+  <li><b>Verkaufen:</b> Lege einen Preis fest. Andere finden dein Grundstück unter „Grundstücke kaufen“ und bekommen es mit allem, was darauf steht.</li>
+</ul>
+<div class="tipp warn"><b>Achtung:</b> Kolben, Wasser und Lava von außerhalb hält der Schutz nicht auf, und Tiere sind nicht geschützt. Lass am Rand etwas Platz. Du kannst höchstens {CL["maxProSpieler"]} Bereiche haben.</div>
+
+<h2><span class="nr">18</span>Makler</h2>
+<p>Ein Makler verkauft Items und Grundstücke für dich, auch wenn du offline bist. Alles unter <span class="cmd">/makler</span> oder Shop → Kaufen → <b>Makler</b>.</p>
+<ul>
+  <li><b>Beauftragen:</b> Item in die Hand nehmen, <b>Makler beauftragen</b>, Makler und Preis (mindestens {fmt(MA["mindestpreis"])}) angeben. Beim Verkauf bekommt er <b>{MA["anteil"]} %</b>, du den Rest. Bis zum Verkauf kannst du dein Item unter „Meine Aufträge“ zurückholen.</li>
+  <li><b>Kaufen:</b> unter <b>Angebote der Makler</b> oder mit einem Klick auf eine Werbetafel.</li>
+  <li><b>Selbst Makler werden:</b> Der Beruf kostet {fmt(GW["makler"]["preis"])}, dazu gibt es <b>Hemd und Krawatte</b>. Im <b>Büro</b> nimmst du Aufträge an oder lehnst sie ab. <b>Werbetafeln</b> mit Bild und Text stellst du an den Orten auf, die die Operatoren festgelegt haben: 3 breit und 2 hoch für {fmt(MA["tafelKlein"])}, 4 breit und 3 hoch für {fmt(MA["tafelGross"])}.</li>
+</ul>
+
+<h2><span class="nr">19</span>Tierheim</h2>
+<p>Klick einen <b>Tierpfleger</b> an (grüne Mütze mit Pfote). Nur bei ihm bekommst du Tiere, und jedes hat einen Namen, den du beim Adoptieren ändern kannst. Du bekommst eine <b>Transportbox</b>: Klick damit auf den Boden, dann kommt dein Tier heraus. Hund, Katze, Papagei, Pferd, Esel und Lama sind schon zahm. Fische kannst du nur im Wasser freilassen.</p>
+<p>{TIERE}</p>
+
+{STRUKTUREN}
+<h2 class="seite"><span class="nr">{21 if STRUKTUREN else 20}</span>Preisliste des Shops</h2>
 <p>Für den <b>Preis</b> kaufst und verkaufst du. Steht rechts ein eigener Betrag, bekommst du beim <b>Verkauf</b> nur diesen.</p>
 <div class="preise">{preise}</div>
 
@@ -259,7 +337,7 @@ die im Shop mehr als {fmt(BK["pfandAb"])} wert sind, gehen an die Bank.</div>
 """
 
 amt = KOPF + f"""
-<header><div><h1>Anleitung für Amtsträger</h1><p>Operatoren, Bürgermeister, Richter, Bankdirektor und Weihnachtsmann{f" – {SERVER}" if SERVER else ""}</p></div><div class="gross">§</div></header>
+<header><div><h1>Anleitung für Amtsträger</h1><p>Operatoren, Bürgermeister, Richter, Bankdirektor, Weihnachtsmann, Journalist und Gesundheitsamt{f" – {SERVER}" if SERVER else ""}</p></div><div class="gross">§</div></header>
 
 <p>Im Shop-Menü (Geldbeutel) gibt es für euch den Knopf <b>„Klagen und Beantragungen“</b>. Jeder sieht dort nur seinen Bereich:</p>
 <table>
@@ -287,6 +365,7 @@ amt = KOPF + f"""
   <li><b>Kreditzinsen einstellen:</b> 0 bis {BK["kreditzinsMax"]} %, einmalig beim Aufnehmen. Laufende Kredite ändern sich nicht.</li>
   <li><b>Banknutzung verweigern/erlauben:</b> nur mit Begründung, der Spieler bekommt sie zu lesen. Er kann dann nur noch seinen Kredit zurückzahlen.</li>
   <li><b>Kreditkarte:</b> Klick damit auf einen Geldautomaten, dann dreht er sich. Benutzt du sie in der Luft, kannst du dich zur Bank teleportieren.</li>
+  <li><b>Geld vom Staat leihen:</b> höchstens so viel, wie in der Staatskasse ist, ohne Zinsen und Frist. Die Schulden stehen oben in der Verwaltung, zurück geht es mit <b>Dem Staat zurückzahlen</b>. Operatoren und Bürgermeister bekommen jedes Mal eine Meldung.</li>
   <li><b>Standort der Bank hier festlegen:</b> einmal in der Bank stehen und anklicken, vorher funktioniert das Teleportieren nicht. Operatoren können das auch.</li>
   <li><b>Meldungen anzeigen:</b> was in der Bank passiert ist.</li>
 </ul>
@@ -304,6 +383,8 @@ amt = KOPF + f"""
   <tr><td>Verwarnung</td><td>Alle erfahren davon, sonst passiert nichts.</td></tr>
   <tr><td>Geldstrafe</td><td>geht an die Staatskasse, erst vom Bargeld, dann von den Konten</td></tr>
   <tr><td>Gefängnis</td><td>1 bis {GE["maxHaft"]} Minuten, die Zeit läuft nur online</td></tr>
+  <tr><td>Sperre</td><td>1 bis {GE["maxSperre"]} Minuten ohne Teleportieren und Geldsystem, die Zeit läuft nur online</td></tr>
+  <tr><td>Exil</td><td>1 bis {GE["maxExil"]} Minuten, {fmt(GE["exilAbstand"]).replace(" $", "")} Blöcke weit weg und zusätzlich gesperrt. Geht nicht zusammen mit Gefängnis</td></tr>
   <tr><td>Pfändung</td><td>Items im Inventar, die im Shop mehr als {fmt(BK["pfandAb"])} kosten, gehen an die Staatskasse. Truhen bleiben unberührt.</td></tr>
   <tr><td>Eigene Entscheidung</td><td>frei formuliert, darum kümmert ihr euch selbst</td></tr>
 </table>
@@ -312,8 +393,8 @@ amt = KOPF + f"""
 <h2 class="seite"><span class="nr">4</span>Operatoren</h2>
 <table>
   <tr><th>Befehl</th><th>Was passiert</th></tr>
-  <tr><td><span class="cmd">/job &lt;spieler&gt; &lt;amt&gt;</span></td><td>Bankdirektor, Richter, Bürgermeister oder Weihnachtsmann ernennen, mit <code>Spieler</code> endet das Amt. Einfacher im Shop-Menü: <b>Ämter vergeben</b>, auch für Spieler, die offline sind</td></tr>
-  <tr><td><span class="cmd">/gefaengnis</span></td><td>Gefängnis dort festlegen, wo du stehst; Gefangene freilassen</td></tr>
+  <tr><td><span class="cmd">/job &lt;spieler&gt; &lt;amt&gt;</span></td><td>Bankdirektor, Richter, Bürgermeister, Weihnachtsmann, Journalist oder Gesundheitsamt ernennen, mit <code>Spieler</code> endet das Amt. Einfacher im Shop-Menü: <b>Ämter vergeben</b>, auch für Spieler, die offline sind</td></tr>
+  <tr><td><span class="cmd">/gefaengnis</span></td><td>Gefängnis dort festlegen, wo du stehst; Gefangene freilassen, Exil und Sperren beenden</td></tr>
   <tr><td><span class="cmd">/gericht</span></td><td>Klagen bearbeiten, Urteilen zustimmen</td></tr>
   <tr><td><span class="cmd">/abstimmen</span></td><td>Abstimmungen verwalten (auch im Shop-Menü)</td></tr>
   <tr><td><span class="cmd">/geben &lt;spieler&gt; &lt;betrag&gt;</span></td><td>Geld geben, negativ = abziehen, <code>@a</code> = alle</td></tr>
@@ -323,7 +404,21 @@ amt = KOPF + f"""
   <tr><td><span class="cmd">/automat</span></td><td>Geldautomat bekommen; schleichen + anklicken dreht ihn</td></tr>
   <tr><td><span class="cmd">/bankbeauftragter &lt;spieler&gt; ja|nein</span></td><td>Helfer für die Bank, ohne Rang und ohne Zinsen einzustellen</td></tr>
   <tr><td><span class="cmd">/sperre &lt;spieler&gt; teleport|geld|alles</span></td><td>Spieler sperren, <span class="cmd">/entsperre …</span> hebt es auf</td></tr>
+  <tr><td><span class="cmd">/tierheim</span></td><td>Tierpfleger genau dort aufstellen, wo du stehst, und dem Tierheim einen Namen geben</td></tr>
+  <tr><td><span class="cmd">/werbeplatz</span></td><td>Orte für Werbetafeln festlegen, Tafeln abnehmen</td></tr>
+  <tr><td><span class="cmd">/claim</span></td><td><b>Alle Bereiche</b> ansehen und löschen. Operatoren dürfen in jedem Bereich bauen</td></tr>
 </table>
+<h3>Tierheim</h3>
+<p>Der Pfleger schaut in deine Richtung, dreht sich, läuft aber nicht weg. Umbenennen, umsetzen und schließen: anklicken → ganz unten <b>Tierheim verwalten</b>. Du kannst mehrere Tierheime aufstellen. Die Einnahmen gehen an die Staatskasse.</p>
+<h3>Werbeplätze</h3>
+<p>Stell dich dorthin, wo die Mitte der Tafel stehen soll, und schau in die Richtung, in die sie zeigen soll. Halte 4 Blöcke Breite und 3 Blöcke Höhe frei. Ist ein Platz festgelegt, stellt ein Makler dort seine Tafel auf. Sie bleibt, bis er oder ein Operator sie abnimmt.</p>
+<h3>Spieler-Zugriff</h3>
+<p>Shop-Menü → <b>Spieler-Zugriff</b> → Spieler wählen: Bargeld, Bankkonten, Inventar, Rüstung und Endertruhe ansehen und ändern. <b>Jede Änderung wird allen Operatoren gemeldet</b> und steht im Protokoll.
+Ist der Spieler offline, siehst du bei den Items den letzten Stand und kannst nur Geld ändern. Werfer und Spender, die aufeinander zeigen, können nur Operatoren bauen.</p>
+<h3>Pflanzer</h3>
+<p>Den Stab gibt es nur im Kreativmodus, und er funktioniert nur bei Operatoren. Klick damit auf einen Grasblock mit 6 Blöcken Platz darüber, dann wächst sofort eine kleine Eiche.</p>
+<h3>Kuscheltiere verschenken</h3>
+<p>Shop-Menü → <b>Kuscheltiere verschenken</b>: Tier und Spieler wählen. Der Spieler muss online sein.</p>
 <h3>Geschenke unter dem Weihnachtsbaum</h3>
 <p>Klick einen Weihnachtsbaum an, dann erscheinen Geschenke darunter. Noch ein Klick räumt sie weg. Sie sind nur Dekoration. Schleichen + Klick packt jeden Baum ein.</p>
 <h3>Abstimmung starten</h3>
@@ -335,6 +430,18 @@ Du kannst sie auch früher beenden (mit Ergebnis) oder abbrechen (ohne). Das Erg
 <ol><li><b>Shop-Menü → Geschenk verschicken</b>, dann ein Item aussuchen (Shop-Preis höchstens 15.000 $). Du bezahlst nichts.</li><li>Spieler auswählen. Es geht auch, wenn er offline ist.</li></ol>
 <p>Das Paket erscheint bei ihm, sobald er online ist, und folgt ihm, bis er es anklickt. Jeder Spieler kann <b>ein Geschenk pro Tag</b> bekommen.
 Das Kostüm ziehst du automatisch an. Trägst du schon eine Rüstung, liegt es im Inventar.</p>
+
+<h2><span class="nr">6</span>Journalist</h2>
+<ol><li><span class="cmd">/zeitung</span> → <b>Redaktion</b>: Titel, Art (Tages-, Wochen-, Monatszeitung oder Sonderausgabe) und Preis von 1 bis 300 $ festlegen.</li>
+<li>Bis zu 10 Artikel mit je 1.000 Zeichen schreiben. Der Entwurf bleibt gespeichert, bis du ihn veröffentlichst.</li>
+<li><b>Veröffentlichen:</b> Alle Spieler werden informiert, danach lässt sich nichts mehr ändern. Verkaufspreis und Trinkgeld gehen an dich, auch wenn du offline bist.</li></ol>
+<p>Operatoren können eine Ausgabe löschen.</p>
+
+<h2><span class="nr">7</span>Gesundheitsamt</h2>
+<ol><li>Shop-Menü → <b>Gesundheitsamt</b>: Restaurant wählen, Speisekarte ansehen, bei Bedarf hinteleportieren.</li>
+<li><b>Schließen:</b> Grund und Dauer (30 Minuten bis 7 Tage) angeben. Alle Spieler sehen die Meldung, und das Restaurant kann so lange nichts verkaufen. Danach öffnet es von selbst, früher geht es mit <b>Wieder öffnen</b>.</li>
+<li><b>Absperrband holen</b> und vor den Eingang stellen. Nur das Gesundheitsamt und Operatoren können es aufstellen und entfernen.</li></ol>
+<p>Operatoren finden das Menü unter Shop → Kaufen → Lokale → <b>Gesundheitsamt</b>.</p>
 
 <footer>Geldsystem für Amtsträger{f" · {SERVER}" if SERVER else ""} · Stand Dezember 2026</footer>
 </body></html>

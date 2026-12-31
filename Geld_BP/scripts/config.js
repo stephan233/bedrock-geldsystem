@@ -2,10 +2,23 @@
 
 import { NAMEN } from "./namen.js";
 
+// ---------- Teile abschalten ----------
+// false = Befehle und Knöpfe dieses Teils verschwinden, gespeicherte Daten bleiben erhalten.
+export const MODULE = {
+  bereiche: true, // /claim, Grundstücke
+  makler: true, // /makler, Werbetafeln (braucht bereiche für Grundstücke)
+  tierheim: true,
+  clans: true,
+  zeitung: true,
+  restaurant: true,
+};
+
 export const START_GELD = 100; // bekommt jeder neue Spieler einmal
 export const GELDBUENDEL_WERT = 100;
 export const GELDBOERSE_WERT = 10000;
 export const GELDSACK_WERT = 50000;
+export const DOLLARMUENZE_WERT = 1;
+export const DOLLARSCHEIN_WERT = 10;
 export const KRISTALL_WERT = 500; // Wert eines Kristall-Gutscheins
 export const GELDKOFFER_WERT = 100000; // Wert eines Geldkoffers
 export const STEUER_MAX = 10000; // höchste Steuer pro Minecraft-Tag
@@ -21,6 +34,8 @@ export const SHOP = [
   {
     name: "Spezialitems",
     items: [
+      { id: "geld:dollarmuenze", name: "Dollarmünze", preis: DOLLARMUENZE_WERT, bild: "items/geld_dollarmuenze" },
+      { id: "geld:dollarschein", name: "Dollarschein", preis: DOLLARSCHEIN_WERT, bild: "items/geld_dollarschein" },
       { id: "geld:geldbuendel", name: "Geldbündel", preis: GELDBUENDEL_WERT, bild: "items/geld_geldbuendel" },
       { id: "geld:kristall", name: "Kristall-Gutschein", preis: KRISTALL_WERT, bild: "items/geld_kristall" },
       { id: "geld:geldboerse", name: "Geldbörse", preis: GELDBOERSE_WERT, bild: "items/geld_geldboerse" },
@@ -41,7 +56,7 @@ export const SHOP = [
     items: [
       { id: "minecraft:netherite_upgrade_smithing_template", name: "Netherit-Upgrade (Schmiedevorlage)", preis: 5000, vk: 700, bild: "items/netherite_upgrade_smithing_template" },
       { id: "minecraft:netherite_ingot", name: "Netheritbarren", preis: 10000, bild: "items/netherite_ingot" },
-      { id: "minecraft:totem_of_undying", name: "Totem der Unsterblichkeit", preis: 60000, bild: "items/totem" },
+      { id: "minecraft:totem_of_undying", name: "Totem der Unsterblichkeit", preis: 100000, bild: "items/totem" },
       { id: "minecraft:mace", name: "Streitkolben", preis: 100000, bild: "items/mace" },
       { id: "minecraft:elytra", name: "Elytra", preis: 100000, bild: "items/elytra" },
     ],
@@ -54,7 +69,7 @@ export const SHOP = [
       { id: "minecraft:experience_bottle", name: "Erfahrungsfläschchen", preis: 5, bild: "items/experience_bottle" },
       { id: "minecraft:ender_pearl", name: "Enderperle", preis: 10, bild: "items/ender_pearl" },
       { id: "minecraft:leather", name: "Leder", preis: 3, bild: "items/leather" },
-      { id: "geld:kuscheltier", name: "Creeper-Kuscheltier", preis: 50, bild: "items/geld_kuscheltier" },
+      { id: "geld:sitzkissen", name: "Sitzkissen", preis: 20, bild: "items/geld_sitzkissen" },
       { id: "geld:weihnachtsbaum_klein", name: "Weihnachtsbaum (3 Blöcke)", preis: 100, bild: "items/geld_weihnachtsbaum_klein" },
       { id: "geld:weihnachtsbaum_gross", name: "Weihnachtsbaum (6 Blöcke)", preis: 250, bild: "items/geld_weihnachtsbaum_gross" },
       { id: "minecraft:ink_sac", name: "Tintensack", preis: 4, bild: "items/dye_powder_black" },
@@ -231,6 +246,8 @@ export const SHOP = [
 
 // Items des Geldsystems, die man gegen Bargeld einlösen kann (benutzen oder am Geldautomaten)
 export const GUTSCHEINE = {
+  "geld:dollarmuenze": { name: "Dollarmünze", mehrzahl: "Dollarmünzen", wert: DOLLARMUENZE_WERT },
+  "geld:dollarschein": { name: "Dollarschein", mehrzahl: "Dollarscheine", wert: DOLLARSCHEIN_WERT },
   "geld:geldbuendel": { name: "Geldbündel", mehrzahl: "Geldbündel", wert: GELDBUENDEL_WERT },
   "geld:geldboerse": { name: "Geldbörse", mehrzahl: "Geldbörsen", wert: GELDBOERSE_WERT },
   "geld:geldsack": { name: "Geldsack", mehrzahl: "Geldsäcke", wert: GELDSACK_WERT },
@@ -249,6 +266,7 @@ export const ESSEN = {
     { id: "geld:kohla", name: "Kohla", wirkung: "10 Sekunden sehr schnell" },
     { id: "geld:rote_kuh", name: "Rote Kuh", wirkung: "kurz schweben" },
     { id: "geld:wasser", name: "Wasser", wirkung: "entfernt schlechte Effekte" },
+    { id: "geld:kohla_eis", name: "Kohla mit Eis", wirkung: "10 Sekunden Frost" },
   ],
   menues: [
     { id: "geld:menue_steak", name: "Steak mit Ofenkartoffel", preis: 50, fleisch: true, bild: "items/geld_menue_steak" },
@@ -263,8 +281,23 @@ export const ESSEN = {
     { id: "geld:menue_spiegelei", name: "Spiegelei auf Brot", preis: 50, bild: "items/geld_menue_spiegelei" },
     { id: "geld:menue_kuerbissuppe", name: "Kürbissuppe", preis: 50, bild: "items/geld_menue_kuerbissuppe" },
     { id: "geld:menue_sushi", name: "Sushirollen", preis: 50, bild: "items/geld_menue_sushi" },
-    { id: "geld:menue_eisbecher", name: "Eisbecher", preis: 50, bild: "items/geld_menue_eisbecher" },
-    { id: "minecraft:cake", dazu: "minecraft:candle", name: "Geburtstagskuchen mit Kerze", preis: 50, bild: "items/cake" },
+    { id: "geld:menue_eisbecher", name: "Eisbecher", gang: "nachspeise", preis: 50, bild: "items/geld_menue_eisbecher" },
+    { id: "minecraft:cake", dazu: "minecraft:candle", name: "Geburtstagskuchen mit Kerze", gang: "nachspeise", preis: 50, bild: "items/cake" },
+  ],
+  // Gibt es nur in Restaurants, nicht im Shop. gang fehlt = Hauptgericht
+  nurRestaurant: [
+    { id: "geld:menue_salat", name: "Salat", gang: "vorspeise", bild: "items/geld_menue_salat" },
+    { id: "geld:menue_klopse", name: "Königsberger Klopse", gang: "hauptgericht", bild: "items/geld_menue_klopse" },
+    { id: "geld:menue_kaesespaetzle", name: "Käsespätzle mit Rahmsoße", gang: "hauptgericht", bild: "items/geld_menue_kaesespaetzle" },
+    { id: "geld:menue_wrap", name: "Wrap", gang: "hauptgericht", bild: "items/geld_menue_wrap" },
+    { id: "geld:menue_kaiserschmarrn", name: "Kaiserschmarrn mit Apfelmus", gang: "hauptgericht", bild: "items/geld_menue_kaiserschmarrn" },
+    { id: "geld:menue_chili", name: "Chili con Carne", gang: "hauptgericht", bild: "items/geld_menue_chili" },
+    { id: "geld:menue_kartoffelsuppe", name: "Kartoffelsuppe", gang: "hauptgericht", bild: "items/geld_menue_kartoffelsuppe" },
+    { id: "geld:menue_linseneintopf", name: "Linseneintopf", gang: "hauptgericht", bild: "items/geld_menue_linseneintopf" },
+    { id: "geld:menue_kloesse", name: "Kartoffelklöße mit Rotkohl", gang: "hauptgericht", bild: "items/geld_menue_kloesse" },
+    { id: "geld:menue_kekse", name: "Kekse", gang: "nachspeise", bild: "items/geld_menue_kekse" },
+    { id: "geld:menue_eis_am_stiel", name: "Eis am Stiel", gang: "nachspeise", bild: "items/geld_menue_eis_am_stiel" },
+    { id: "geld:menue_crepe", name: "Crêpe", gang: "nachspeise", bild: "items/geld_menue_crepe" },
   ],
   zutaten: [
     { id: "minecraft:cooked_beef", name: "Steak", preis: 10, fleisch: true, bild: "items/beef_cooked" },
@@ -291,6 +324,9 @@ export const GEWERBE = {
   holzfaeller: { name: "Holzfäller", farbe: "§a", preis: 10000, stamm: 7 }, // 9 $ im Shop + 7 $ = 16 $
   minengraeber: { name: "Minengräber", farbe: "§b", preis: 15000, erz: 8, stein: 1 },
   winterdienst: { name: "Winterdienst", farbe: "§f", preis: 7000, schnee: 4 }, // Schnee und Eis, dazu die Wintermütze
+  fischer: { name: "Fischer", farbe: "§9", preis: 10000, fisch: 20 }, // pro geangeltem Fisch (fischer.js), dazu der Fischerhut
+  restaurant: { name: "Restaurantbetreiber", farbe: "§e", preis: 100000 }, // restaurant.js, dazu Kochmütze und Kochlöffel
+  makler: { name: "Makler", farbe: "§3", preis: 60000 }, // makler.js, dazu Hemd und Krawatte
 };
 export const ADMIN_SCHERZ = 10; // „Admin“ im Berufe-Menü: kostet Geld, ist aber immer ausverkauft
 
@@ -301,6 +337,10 @@ export const GERICHT = {
   maxOffen: 3, // offene Anklagen pro Spieler
   maxAngeklagte: 5, // pro Anklage
   maxHaft: 120, // Minuten, laufen nur online
+  maxSperre: 600, // Minuten ohne Teleportieren und Geldsystem
+  maxExil: 600, // Minuten
+  exilAbstand: 100000, // Blöcke, um die das Exil in x- und z-Richtung entfernt ist
+  exilRadius: 5000, // weiter kommt man vom Exilpunkt nicht weg
   gefaengnisRadius: 8, // so weit dürfen Gefangene sich vom festgelegten Punkt entfernen
 };
 
@@ -319,4 +359,104 @@ export const BANK = {
   kreditFrist: 10000, // Minecraft-Tage bis zur Rückzahlung
   pfandAb: 5, // Pfändung: Items, deren Shop-Preis über diesem Wert liegt
   maxOffeneAntraege: 5, // pro Spieler (Beantragen im Kaufmenü)
+};
+
+// ---------- Clans ----------
+export const CLANS = {
+  gruenden: 3, // so viele kann ein Spieler gründen
+  mitglied: 3, // in so vielen kann er gleichzeitig sein
+  nameMin: 2,
+  nameMax: 16,
+  versammlungMinuten: 10, // so lange kann man sich hinteleportieren
+};
+
+// ---------- Zeitung ----------
+export const ZEITUNG = {
+  artikel: 10, // pro Ausgabe
+  zeichen: 1000, // pro Artikel
+  exemplare: 20, // gedruckte pro Ausgabe
+  maxPreis: 300,
+  maxTrinkgeld: 100,
+  aufheben: 50, // ältere Ausgaben werden gelöscht
+};
+
+// ---------- Strukturen ----------
+export const KARTE_PREIS = 10000; // Aufpreis für die Karte
+export const STRUKTUREN = {
+  dorf: { name: "Dorf", preis: 10000, dim: "overworld" },
+  waldanwesen: { name: "Waldanwesen", preis: 150000, dim: "overworld" },
+  wuestenpyramide: { name: "Wüstenpyramide", preis: 30000, dim: "overworld" },
+  dschungeltempel: { name: "Dschungeltempel", preis: 20000, dim: "overworld" },
+  iglu: { name: "Iglu", preis: 10000, dim: "overworld" },
+  hexenhuette: { name: "Hexenhütte", preis: 30000, dim: "overworld" },
+  ruinenportal: { name: "Ruinenportal", preis: 10000, dim: "overworld" },
+  ozeanmonument: { name: "Ozeanmonument", preis: 50000, dim: "overworld" },
+  schiffswrack: { name: "Schiffswrack", preis: 15000, dim: "overworld" },
+  antike_stadt: { name: "Antike Stadt", preis: 200000, dim: "overworld" },
+  pruefungskammern: { name: "Prüfungskammern (Trial Chambers)", preis: 100000, dim: "overworld" },
+  aussenposten: { name: "Plünderer-Außenposten", preis: 20000, dim: "overworld" },
+  bastion: { name: "Bastion", preis: 50000, dim: "nether" },
+  endstadt: { name: "Endstadt", preis: 90000, dim: "the_end" },
+};
+
+export const WERBUNG_PAUSE = 60; // Sekunden zwischen zwei /werbung eines Spielers
+
+// ---------- Restaurants ----------
+export const RESTAURANT = {
+  einkauf: 30, // kostet ein Gericht den Betreiber
+  startpreis: 60, // Verkaufspreis, bis der Betreiber einen eigenen festlegt
+  maxPreis: 1000,
+  maxVorrat: 256, // pro Gericht
+  umkreis: 64, // Blöcke um den Eingang, in denen Sitzkissen zum Restaurant gehören
+  band: 16, // Absperrband auf einmal
+  dauer: [["30 Minuten", 30], ["1 Stunde", 60], ["3 Stunden", 180], ["12 Stunden", 720], ["1 Tag", 1440], ["3 Tage", 4320], ["7 Tage", 10080]],
+};
+
+// ---------- Bereiche (/claim) ----------
+export const BEREICH = {
+  preis: 1000, // Fläche breite × breite um den Spieler, hoehe Blöcke hoch
+  breite: 50,
+  hoehe: 20,
+  unten: 5, // so viele Blöcke davon liegen unter den Füßen
+  proBlock: 100, // Vergrößern: pro Block und Richtung
+  maxLaenge: 250, // größer wird keine Seite
+  maxProSpieler: 10,
+};
+
+// ---------- Makler und Werbetafeln ----------
+export const MAKLER = {
+  mindestpreis: 1000, // darunter nimmt der Makler keine Aufträge an
+  anteil: 10, // Prozent vom Verkaufspreis
+  maxAuftraege: 5, // pro Kunde
+  tafelKlein: 500, // 3 breit, 2 hoch
+  tafelGross: 1000, // 4 breit, 3 hoch
+  tafelText: 80, // Zeichen
+};
+
+// ---------- Tierheim ----------
+// arten: Der Käufer bekommt ein Tier davon (bei Fischen verschiedene). wasser: nur im Wasser freilassen.
+export const TIERHEIM = {
+  auswahl: 4, // Tiere je Kategorie, verkaufte werden ersetzt
+  tiere: {
+    hund: { name: "Hunde", preis: 8000, arten: [["wolf", "Hund"]] },
+    katze: { name: "Katzen", preis: 8000, arten: [["cat", "Katze"]] },
+    pferd: { name: "Pferde", preis: 10000, arten: [["horse", "Pferd"]] },
+    esel: { name: "Esel", preis: 7000, arten: [["donkey", "Esel"]] },
+    guerteltier: { name: "Gürteltiere", preis: 6000, arten: [["armadillo", "Gürteltier"]] },
+    schildkroete: { name: "Schildkröten", preis: 5000, arten: [["turtle", "Schildkröte"]] },
+    lama: { name: "Lamas", preis: 7000, arten: [["llama", "Lama"]] },
+    axolotl: { name: "Axolotl", preis: 15000, arten: [["axolotl", "Axolotl"]] },
+    strider: { name: "Strider", preis: 15000, arten: [["strider", "Strider"]] },
+    huhn: { name: "Hühner", preis: 1000, arten: [["chicken", "Huhn"]] },
+    kaninchen: { name: "Kaninchen", preis: 2000, arten: [["rabbit", "Kaninchen"]] },
+    schnueffler: { name: "Schnüffler", preis: 40000, arten: [["sniffer", "Schnüffler"]] },
+    frosch: { name: "Frösche", preis: 3000, arten: [["frog", "Frosch"]] },
+    schwefelwuerfel: { name: "Schwefelwürfel", preis: 20000, arten: [["sulfur_cube", "Schwefelwürfel"]] },
+    papagei: { name: "Papageien", preis: 9000, arten: [["parrot", "Papagei"]] },
+    allay: { name: "Allays", preis: 30000, arten: [["allay", "Allay"]] },
+    kupfergolem: { name: "Kupfergolems", preis: 20000, arten: [["copper_golem", "Kupfergolem"]] },
+    fisch: { name: "Fische", preis: 1000, wasser: true, arten: [["cod", "Kabeljau"], ["salmon", "Lachs"], ["tropicalfish", "Tropenfisch"], ["pufferfish", "Kugelfisch"]] },
+  },
+  namen:
+    "Bello Luna Balu Nala Max Kira Oskar Mia Bruno Lilly Rocky Emma Charly Paula Simba Lotte Felix Frieda Sammy Momo Krümel Flocke Keks Muffin Pepper Pünktchen Socke Schnuffi Ronja Tapsi Wuschel Zimt Karamell Nugget Biene Caspar Dotti Fips Gonzo Hugo Idefix Jule Kasimir Lola Moritz Nemo Olli Pablo Quirin Rosa Stups Toni Uschi Vito Willi Yuki Zorro",
 };

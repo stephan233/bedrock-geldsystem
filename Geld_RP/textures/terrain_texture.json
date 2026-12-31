@@ -21,6 +21,21 @@
     },
     "geld_kuscheltier": {
       "textures": "textures/blocks/geld_kuscheltier"
+    },
+    "geld_kuschel_schattenling": {
+      "textures": "textures/blocks/geld_kuschel_schattenling"
+    },
+    "geld_kuschel_hai": {
+      "textures": "textures/blocks/geld_kuschel_hai"
+    },
+    "geld_kuschel_wolf": {
+      "textures": "textures/blocks/geld_kuschel_wolf"
+    },
+    "geld_kuschel_schwein": {
+      "textures": "textures/blocks/geld_kuschel_schwein"
+    },
+    "geld_absperrband": {
+      "textures": "textures/blocks/geld_absperrband"
     }
   }
 }

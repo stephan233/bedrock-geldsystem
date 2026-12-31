@@ -2,12 +2,20 @@
 
 import { ItemTypes } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
-import { SHOP, verkaufspreis } from "./config.js";
+import { MODULE, SHOP, verkaufspreis } from "./config.js";
 import { beantragenMenue } from "./antraege.js";
 import { anklageErheben } from "./gericht.js";
-import { aemterMenue, berufKaufen, istWeihnachtsmann } from "./berufe.js";
+import { aemterMenue, berufKaufen, istGesundheitsamt, istWeihnachtsmann } from "./berufe.js";
 import { essenMenue } from "./essen.js";
 import { geschenkMenue } from "./weihnachten.js";
+import { zugriffMenue } from "./zugriff.js";
+import { amtMenue, gibtLokale, hatRestaurant, lokaleMenue, restaurantMenue } from "./restaurant.js";
+import { clanMenue } from "./clans.js";
+import { bereichMenue } from "./bereiche.js";
+import { maklerMenue } from "./makler.js";
+import { zeitungMenue } from "./zeitung.js";
+import { gibtStrukturen, strukturenMenue } from "./strukturen.js";
+import { verschenkeKuscheltier } from "./kuscheltier.js";
 import { anzahlEingang, eingangMenue, hatEingang } from "./eingang.js";
 import { abstimmungMenue, darfAbstimmen } from "./abstimmung.js";
 import { stand, abbuchen, buchen, fmt, fehler, gibItems, istOperator, zaehle, entferne, zeige } from "./konto.js";
@@ -39,7 +47,13 @@ export async function oeffneShop(p) {
   knopf("§4Essen bestellen", () => essenMenue(p, oeffneShop));
   if (istWeihnachtsmann(p)) knopf("§cGeschenk verschicken\n§8Ho ho ho!", () => geschenkMenue(p, kategorien, oeffneShop));
   if (hatEingang(p)) knopf(`§5Klagen und Beantragungen\n§8${anzahlEingang(p)} offen`, () => eingangMenue(p, oeffneShop));
-  if (istOperator(p)) knopf("§6Ämter vergeben\n§8Bankdirektor, Richter, Bürgermeister, Weihnachtsmann", () => aemterMenue(p, oeffneShop));
+  if (MODULE.clans) knopf("§3Clans", () => clanMenue(p, oeffneShop));
+  if (MODULE.zeitung) knopf("§5Zeitung", () => zeitungMenue(p, oeffneShop));
+  if (MODULE.restaurant && hatRestaurant(p)) knopf("§6Mein Restaurant", () => restaurantMenue(p, oeffneShop));
+  if (istGesundheitsamt(p)) knopf("§cGesundheitsamt", () => amtMenue(p, oeffneShop));
+  if (istOperator(p)) knopf("§6Ämter vergeben\n§8Bankdirektor, Richter, Bürgermeister, Weihnachtsmann, Journalist, Gesundheitsamt", () => aemterMenue(p, oeffneShop));
+  if (istOperator(p)) knopf("§3Spieler-Zugriff\n§8Konten, Inventar, Endertruhe", () => zugriffMenue(p, oeffneShop));
+  if (istOperator(p)) knopf("§6Kuscheltiere verschenken", () => verschenkeKuscheltier(p, oeffneShop));
   if (istOperator(p)) knopf("§3Abstimmungen", () => abstimmungMenue(p));
   else if (darfAbstimmen(p)) knopf("§3Jetzt abstimmen", () => abstimmungMenue(p));
   const r = await zeige(f, p);
@@ -50,7 +64,11 @@ export async function oeffneShop(p) {
 async function kaufMenue(p) {
   const f = new ActionFormData().title("Kaufen").body(`Kontostand: §a${fmt(stand(p))}`);
   const extras = [
-    ["§2Berufe\n§8Holzfäller, Minengräber oder Winterdienst", () => berufKaufen(p, kaufMenue)],
+    ["§2Berufe\n§8Holzfäller, Minengräber, Winterdienst, Fischer, Restaurant, Makler", () => berufKaufen(p, kaufMenue)],
+    ...(gibtStrukturen() ? [["§3Strukturen\n§8Koordinaten von Dorf, Tempel, Endstadt …", () => strukturenMenue(p, kaufMenue)]] : []),
+    ...(MODULE.restaurant && gibtLokale(p) ? [["§6Lokale\n§8Restaurants, Speisekarten, Teleport", () => lokaleMenue(p, kaufMenue)]] : []),
+    ...(MODULE.bereiche ? [["§6Bereiche und Grundstücke\n§8Gebiet sichern, Grundstücke kaufen", () => bereichMenue(p, kaufMenue)]] : []),
+    ...(MODULE.makler ? [["§3Makler\n§8Angebote ansehen, verkaufen lassen", () => maklerMenue(p, kaufMenue)]] : []),
     ["§9Beantragen\n§8z. B. Geldautomat für deine Basis", () => beantragenMenue(p, kaufMenue)],
     ["§cAnklage\n§8Einen Spieler vor Gericht bringen", () => anklageErheben(p)],
     ["§7« Zurück", () => oeffneShop(p)],

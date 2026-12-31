@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "geld:tierpfleger",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/geld_tierpfleger"
+      },
+      "geometry": {
+        "default": "geometry.geld_tierpfleger"
+      },
+      "animations": {
+        "blick": "animation.common.look_at_target"
+      },
+      "scripts": {
+        "animate": [
+          "blick"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.geld_geschenk"
+      ]
+    }
+  }
+}

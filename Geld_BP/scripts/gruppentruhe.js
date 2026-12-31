@@ -9,6 +9,7 @@
 
 import { system, StructureSaveMode, world } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
+import { istImClan } from "./clans.js";
 import { bekannteSpieler, fehler, gibStack, inventar, itemName, ladeJson, onlineSpieler, speichereJson, zeige } from "./konto.js";
 
 const K_GRUPPEN = "geld:gruppen";
@@ -16,7 +17,7 @@ const LAGER = "geld:lager";
 export const PLAETZE = 27;
 
 const laden = () => ladeJson(world, K_GRUPPEN, { nr: 0, truhen: {} });
-const darf = (g, besitzer, p) => besitzer === p.id || g?.mit.includes(p.id);
+const darf = (g, besitzer, p) => besitzer === p.id || g?.mit.includes(p.id) || (g?.clan !== undefined && istImClan(p.id, g.clan));
 const meine = (p) => Object.entries(laden().truhen).filter(([id, g]) => darf(g, id, p));
 
 // ---------- Lager ----------
@@ -112,7 +113,7 @@ export async function gruppenMenue(p) {
   return mitgliederMenue(p);
 }
 
-async function truheMenue(p, besitzer) {
+export async function truheMenue(p, besitzer) {
   const g = laden().truhen[besitzer];
   if (!darf(g, besitzer, p)) return fehler(p, "Auf diese Gruppentruhe darfst du nicht mehr zugreifen.");
   let drin;
@@ -253,6 +254,26 @@ function aufloesen(p) {
   speichereJson(world, K_GRUPPEN, d);
   if (g.ablage) world.structureManager.delete(g.ablage);
   p.sendMessage("§7Deine Gruppentruhe ist aufgelöst.");
+}
+
+// ---------- Clantruhe (clans.js): Schlüssel „clan:<Nr>“, Zugriff haben alle Mitglieder ----------
+
+export function clantruheAnlegen(nr, name) {
+  const d = laden();
+  d.truhen[`clan:${nr}`] = { name: `Clan ${name}`, nr: ++d.nr, clan: nr, mit: [], n: 0 };
+  speichereJson(world, K_GRUPPEN, d);
+}
+
+/** false, wenn noch etwas drin ist. */
+export function clantruheAufloesen(nr) {
+  const d = laden();
+  const g = d.truhen[`clan:${nr}`];
+  if (!g) return true;
+  if (g.n > 0) return false;
+  delete d.truhen[`clan:${nr}`];
+  speichereJson(world, K_GRUPPEN, d);
+  if (g.ablage) world.structureManager.delete(g.ablage);
+  return true;
 }
 
 export function initGruppentruhe() {

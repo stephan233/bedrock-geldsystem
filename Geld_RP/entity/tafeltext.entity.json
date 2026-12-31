@@ -1,0 +1,20 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "geld:tafeltext",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/geld_tierpfleger"
+      },
+      "geometry": {
+        "default": "geometry.geld_tafeltext"
+      },
+      "render_controllers": [
+        "controller.render.geld_geschenk"
+      ]
+    }
+  }
+}

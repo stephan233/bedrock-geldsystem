@@ -1,12 +1,15 @@
 // Sorgt dafür, dass jeder Spieler immer genau einen Geldbeutel hat und die Ämter ihre Kleidung:
 // Bürgermeister den Zylinder, Richter Perücke und Hammer, Bankdirektor Schnurrbart und Kreditkarte.
 // Der Weihnachtsmann trägt ein ganzes Kostüm.
-// Der Winterdienst (gekaufter Beruf) bekommt die Wintermütze. Wer Amt oder Beruf verliert, verliert auch die Kleidung.
+// Der Winterdienst (gekaufter Beruf) bekommt die Wintermütze, der Fischer den Fischerhut,
+// der Restaurantbetreiber Kochmütze und Kochlöffel, der Makler Hemd und Krawatte. Wer Amt oder Beruf verliert, verliert auch die Kleidung.
 // Ist das Inventar voll, wird gewartet, bis ein Platz frei ist – nichts fällt auf den Boden.
 
 import { world, system, EquipmentSlot, ItemLockMode, ItemStack, Player } from "@minecraft/server";
 import { inventar } from "./konto.js";
 import { gewerbeVon, istBankdirektor, istBuergermeister, istRichter, istWeihnachtsmann, zeigeRang } from "./berufe.js";
+
+import { KOCHLOEFFEL } from "./restaurant.js";
 
 export const SHOP_ITEM = "geld:shop";
 const ZYLINDER = "geld:zylinder";
@@ -14,6 +17,9 @@ const PERUECKE = "geld:peruecke";
 const HAMMER = "geld:hammer";
 const SCHNURRBART = "geld:schnurrbart";
 const MUETZE = "geld:wintermuetze";
+const KOCHMUETZE = "geld:kochmuetze";
+const FISCHERHUT = "geld:fischerhut";
+const HEMD = "geld:maklerhemd";
 const KOSTUEM = [
   ["geld:weihnachtsmuetze", EquipmentSlot.Head],
   ["geld:weihnachtsjacke", EquipmentSlot.Chest],
@@ -110,9 +116,13 @@ export function pruefeAusstattung(p) {
   pruefeKleidung(p, PERUECKE, istRichter(p));
   pruefeKleidung(p, SCHNURRBART, istBankdirektor(p));
   pruefeKleidung(p, MUETZE, gewerbeVon(p) === "winterdienst");
+  pruefeKleidung(p, KOCHMUETZE, gewerbeVon(p) === "restaurant");
+  pruefeKleidung(p, FISCHERHUT, gewerbeVon(p) === "fischer");
+  pruefeKleidung(p, HEMD, gewerbeVon(p) === "makler", EquipmentSlot.Chest);
   for (const [typeId, slot] of KOSTUEM) pruefeKleidung(p, String(typeId), istWeihnachtsmann(p), /** @type {EquipmentSlot} */ (slot));
   pruefeWerkzeug(p, HAMMER, istRichter(p));
   pruefeWerkzeug(p, KREDITKARTE, istBankdirektor(p));
+  pruefeWerkzeug(p, KOCHLOEFFEL, gewerbeVon(p) === "restaurant");
   zeigeRang(p);
 }
 

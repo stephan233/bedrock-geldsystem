@@ -1,9 +1,11 @@
-// Geldsystem – Behavior Pack für Minecraft Bedrock (Script API @minecraft/server 2.1.0, server-ui 2.0.0)
+// Geldsystem – Behavior Pack für Minecraft Bedrock (Script API @minecraft/server 2.8.0, server-ui 2.0.0)
 //
 // Spieler:   /bank  /geldanzeige  /geld  /pay <spieler> <betrag>  /shop  /swap <spieler> <preis>  /code <code>  /kasse  /geldhilfe
 // Bank:      /bankverwaltung (Verwaltung, für Admins, Bankdirektor und Bankbeauftragte)  /antraege (auch Bürgermeister)
+// Bereiche:  /claim  /makler   Operator: /werbeplatz  /tierheim
 // Gericht:   /gericht [eröffnen|beenden]   Operator: /job <spieler> <beruf>  /gefaengnis
 // Operator:  /automat  /bankbeauftragter <spieler> <ja|nein>  /sperre|/entsperre <spieler> <teleport|geld|alles>
+//            Chat: /whisper <spieler> [text]  /werbung [text]  (/msg bringt Minecraft mit)
 //            /geben <spieler> <betrag>  /kristall <spieler> <anzahl>  /steuer <0-10000>  /auszahlen <spieler> <betrag>
 // Alle Befehle gehen auch mit Namensraum, z. B. /geld:pay.
 
@@ -15,7 +17,7 @@ import {
   CustomCommandParamType,
   CustomCommandStatus,
 } from "@minecraft/server";
-import { START_GELD, KRISTALL_WERT, STEUER_MAX } from "./config.js";
+import { MODULE, START_GELD, KRISTALL_WERT, STEUER_MAX } from "./config.js";
 import { CODES } from "./codes.js";
 import { NAMEN } from "./namen.js";
 import {
@@ -45,7 +47,7 @@ import { initTruhen } from "./truhen.js";
 import { initSteuern, steuersatz, kasse, setzeKasse, K_STEUER } from "./steuern.js";
 import { swap } from "./handel.js";
 import { initHud, schalteHud } from "./hud.js";
-import { initBank, bankMenue, bankLogin, verwaltung, TAG_BEAUFTRAGT } from "./bank.js";
+import { anBankZahlen, initBank, bankMenue, bankLogin, verwaltung, TAG_BEAUFTRAGT } from "./bank.js";
 import { initAutomat, AUTOMAT } from "./automat.js";
 import { istGutschein, einloesenInHand } from "./gutscheine.js";
 import { antraegeLogin, antraegeVerwaltung } from "./antraege.js";
@@ -59,6 +61,21 @@ import { initGruppentruhe } from "./gruppentruhe.js";
 import { initKuscheltier } from "./kuscheltier.js";
 import { initEssen } from "./essen.js";
 import { initWeihnachten } from "./weihnachten.js";
+import { initSchuss } from "./schuss.js";
+import { initFischer } from "./fischer.js";
+import { initSpender } from "./spender.js";
+import { initZugriff, zugriffLogin } from "./zugriff.js";
+import { clanLogin, clanMenue } from "./clans.js";
+import { initZeitung, zeitungBenutzen, zeitungMenue, ZEITUNG_ITEM } from "./zeitung.js";
+import { initStrukturen } from "./strukturen.js";
+import { initRestaurant, KOCHLOEFFEL, lokaleMenue, restaurantMenue } from "./restaurant.js";
+import { initStrafen, tagsUebernommen } from "./strafen.js";
+import { fluestern, werben, WOERTER } from "./chat.js";
+import { initPflanzer } from "./pflanzer.js";
+import { bereichMenue, initBereiche } from "./bereiche.js";
+import { maklerMenue } from "./makler.js";
+import { initWerbetafeln, platzMenue } from "./werbetafel.js";
+import { initTierheim, tierheimAufstellen } from "./tierheim.js";
 import { karteBenutzen } from "./kreditkarte.js";
 import { selbsttest } from "./selbsttest.js";
 import { ActionFormData } from "@minecraft/server-ui";
@@ -85,6 +102,8 @@ function spielerKommt(p) {
   antraegeLogin(p);
   gerichtLogin(p);
   abstimmungLogin(p);
+  zugriffLogin(p);
+  clanLogin(p);
   pruefeAusstattung(p);
 }
 
@@ -105,14 +124,20 @@ function befehlHilfe(p) {
     [
       "§6--- Geldsystem ---",
       "§e/geld §f– dein Kontostand",
-      "§e/pay <spieler> <betrag> §f– Geld überweisen (auch /pay Staatskasse <betrag>)",
+      "§e/pay <spieler> <betrag> §f– Geld überweisen (auch /pay Staatskasse <betrag> und /pay Bank <betrag>)",
       "§e/shop §f– Shop öffnen (oder Geldbeutel benutzen)",
       "§e/swap <spieler> <preis> §f– Item in der Hand verkaufen",
       "§e/code <code> §f– Code einlösen",
       "§e/kasse §f– Staatskasse und Steuersatz",
       "§e/geldanzeige §f– Kontoanzeige rechts ein/aus",
       `§2/bank §f– ${NAMEN.bank}: Konten, Einzahlen, Kredit (Abheben am Geldautomaten)`,
-      "§fGeldbündel, Kristall, Geldbörse, Geldsack, Geldkoffer: benutzen = einlösen (schleichen = ganzer Stapel; am Geldautomaten alle auf einmal)",
+      "§fDollarmünze, Dollarschein, Geldbündel, Kristall, Geldbörse, Geldsack, Geldkoffer: benutzen = einlösen (schleichen = ganzer Stapel; am Geldautomaten alle auf einmal)",
+      "§e/msg §foder §e/whisper <spieler> <text> §f– Nachricht nur für einen Spieler, §e/werbung <text> §f– Angebot an alle",
+      "§e/clan §f– Clans: Clankonto, Clantruhe, Versammlung",
+      "§e/lokale §f– Restaurants, §e/restaurant §f– dein eigenes",
+      "§e/zeitung §f– Zeitungen kaufen und lesen",
+      "§e/claim §f– dein Gebiet schützen, Grundstücke kaufen und verkaufen",
+      "§e/makler §f– Angebote ansehen oder etwas verkaufen lassen",
       "§e/abstimmen §f– bei einer Abstimmung mitmachen",
       "§fBerufe: Shop → Kaufen → §2Berufe",
       "§fAnträge (z. B. eigener Geldautomat): Shop → Kaufen → §9Beantragen",
@@ -121,7 +146,7 @@ function befehlHilfe(p) {
       "§fAnkauf-Truhe: Rahmen mit Muster an die Truhe, aufs Schild §eAnkauf: 5",
       "§fGruppentruhe: Endertruhe §eschleichen + anklicken",
       "§e/geldbuch §f– das Buch mit der Kurzanleitung",
-      "§7Operatoren: /geben, /kristall, /steuer, /auszahlen, /automat, /bankbeauftragter, /job, /gefaengnis, /sperre, /entsperre",
+      "§7Operatoren: /geben, /kristall, /steuer, /auszahlen, /automat, /bankbeauftragter, /job, /gefaengnis, /sperre, /entsperre, /werbeplatz, /tierheim",
       "§7Richter: /gericht eröffnen, /gericht beenden · Bürgermeister: /antraege",
       `§7Admins und Bankbeauftragte: /${NAMEN.verwaltung}`,
     ].join("\n")
@@ -163,23 +188,26 @@ function einSpieler(p, ziele) {
   return ziele[0];
 }
 
-/** /pay Staatskasse 500: Der Befehl liefert nur Spieler, nicht den getippten Namen – deshalb nachfragen. */
-async function anStaatskasse(p, betrag) {
+/** /pay Staatskasse 500 oder /pay Bank 500: Der Befehl liefert nur Spieler, nicht den getippten Namen – deshalb nachfragen. */
+async function anKasse(p, betrag) {
   if (!(betrag > 0)) return fehler(p, "Der Betrag muss mindestens 1 $ sein.");
   const f = new ActionFormData()
-    .title("Staatskasse")
-    .body(`Es ist kein Spieler mit diesem Namen online.\n\nWillst du §e${fmt(betrag)}§r an die §6Staatskasse§r zahlen?`)
-    .button("§2Ja, an die Staatskasse zahlen")
+    .title("Staat oder Bank")
+    .body(`Es ist kein Spieler mit diesem Namen online.\n\nWohin willst du §e${fmt(betrag)}§r zahlen?`)
+    .button("§6An die Staatskasse zahlen")
+    .button(`§2An die Bank zahlen\n§8${NAMEN.bank}`)
     .button("Abbrechen");
   const r = await zeige(f, p);
-  if (!r || r.canceled || r.selection !== 0) return;
-  if (!abbuchen(p, betrag)) return fehler(p, `Zu wenig Geld: du hast ${fmt(stand(p))}.`);
+  if (!r || r.canceled || (r.selection !== 0 && r.selection !== 1)) return;
+  const bank = r.selection === 1;
+  if (bank ? !anBankZahlen(p, betrag) : !abbuchen(p, betrag)) return fehler(p, `Zu wenig Geld: du hast ${fmt(stand(p))}.`);
+  if (bank) return p.sendMessage(`§aDu hast §e${fmt(betrag)}§a an die Bank gezahlt. Danke! Kontostand: ${fmt(stand(p))}`);
   setzeKasse(kasse() + betrag);
   p.sendMessage(`§aDu hast §e${fmt(betrag)}§a an die Staatskasse gezahlt. Danke! Kontostand: ${fmt(stand(p))}`);
 }
 
 function befehlPay(p, ziele, betrag) {
-  if (!Array.isArray(ziele) || ziele.length === 0) return anStaatskasse(p, betrag);
+  if (!Array.isArray(ziele) || ziele.length === 0) return anKasse(p, betrag);
   const z = einSpieler(p, ziele);
   if (!z) return;
   if (z.id === p.id) return fehler(p, "An dich selbst kannst du nichts überweisen.");
@@ -260,13 +288,17 @@ function befehlSperre(p, ziele, was, sperren) {
   const text = tags.map((t) => (t === TAG_SPERRE_TP ? "Teleportieren" : "Geldsystem")).join(" und ");
   for (const z of ziele) {
     for (const t of tags) sperren ? z.addTag(t) : z.removeTag(t);
+    tagsUebernommen(z.id, tags);
     z.sendMessage(sperren ? `§cEin Operator hat dir gesperrt: ${text}.` : `§aEin Operator hat dir wieder erlaubt: ${text}.`);
   }
   p.sendMessage(`§7${ziele.map((z) => z.name).join(", ")}: ${text} ${sperren ? "gesperrt" : "entsperrt"}.`);
 }
 
 // Gehen auch, wenn einem Spieler das Geldsystem gesperrt ist
-const OHNE_SPERRE = ["geldhilfe", "geldanzeige", "gericht", "antraege", "abstimmen"];
+const OHNE_SPERRE = ["geldhilfe", "geldanzeige", "gericht", "antraege", "abstimmen", "whisper"];
+
+// Befehl → Teil in config.js (MODULE)
+const TEIL = { claim: "bereiche", makler: "makler", werbeplatz: "makler", tierheim: "tierheim", clan: "clans", zeitung: "zeitung", restaurant: "restaurant", lokale: "restaurant" };
 
 // Befehls-Callbacks laufen eingeschränkt → eigentliche Arbeit im nächsten Tick.
 function alsSpieler(aktion, gesperrtPruefen = false) {
@@ -293,6 +325,7 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
   const T = CustomCommandParamType;
   const spieler = { name: "spieler", type: T.PlayerSelector };
   const betrag = { name: "betrag", type: T.Integer };
+  const woerter = Array.from({ length: WOERTER }, (_, i) => ({ name: `wort${i + 1}`, type: T.String }));
 
   const befehle = [
     [jeder, "geldhilfe", "Alle Befehle des Geldsystems", [], befehlHilfe],
@@ -319,7 +352,17 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
     [jeder, "antraege", "Anträge bearbeiten (Admins, Bürgermeister, Bank)", [], (p) => antraegeVerwaltung(p)],
     [jeder, "gericht", "Gericht: Fälle ansehen, Verhandlung eröffnen oder beenden", [], befehlGericht, [{ name: "aktion", type: T.String }]],
     [jeder, "abstimmen", "Bei der laufenden Abstimmung mitmachen", [], abstimmungMenue],
-    [op, "job", "Operator: Beruf vergeben (Bankdirektor, Richter, Bürgermeister, Weihnachtsmann, Spieler)", [spieler, { name: "beruf", type: T.String }], setzeBeruf],
+    [jeder, "whisper", "Einem Spieler etwas zuflüstern, ohne Text öffnet sich ein Fenster", [spieler], fluestern, woerter.slice(1)],
+    [jeder, "werbung", "Allen etwas anbieten, ohne Text öffnet sich ein Fenster", [], werben, woerter],
+    [jeder, "clan", "Clans: gründen, beitreten, Clankonto, Clantruhe, Versammlung", [], (p) => clanMenue(p)],
+    [jeder, "restaurant", "Dein Restaurant verwalten oder nachfüllen", [], (p) => restaurantMenue(p)],
+    [jeder, "lokale", "Restaurants ansehen und hinteleportieren", [], (p) => lokaleMenue(p)],
+    [jeder, "zeitung", "Zeitungen kaufen und lesen", [], (p) => zeitungMenue(p)],
+    [jeder, "claim", "Gebiet um dich herum sichern, vergrößern, teilen, verkaufen", [], (p) => bereichMenue(p)],
+    [jeder, "makler", "Makler: Angebote ansehen, etwas verkaufen lassen", [], (p) => maklerMenue(p)],
+    [op, "werbeplatz", "Operator: Orte für Werbetafeln festlegen", [], platzMenue],
+    [op, "tierheim", "Operator: Tierpfleger hier aufstellen", [], tierheimAufstellen],
+    [op, "job", "Operator: Beruf vergeben (Bankdirektor, Richter, Bürgermeister, Weihnachtsmann, Journalist, Gesundheitsamt, Spieler)", [spieler, { name: "beruf", type: T.String }], setzeBeruf],
     [op, "gefaengnis", "Operator: Gefängnis festlegen, Gefangene freilassen", [], gefaengnisMenue],
     [op, "sperre", "Operator: Spieler sperren (teleport, geld oder alles)", [spieler, { name: "was", type: T.String }], (p, z, was) => befehlSperre(p, z, was, true)],
     [op, "entsperre", "Operator: Sperre aufheben (teleport, geld oder alles)", [spieler, { name: "was", type: T.String }], (p, z, was) => befehlSperre(p, z, was, false)],
@@ -339,18 +382,23 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
   );
 
   for (const b of befehle) {
+    if (MODULE[TEIL[b[1]]] === false) continue; // in config.js abgeschaltet
     const recht = /** @type {{permissionLevel: CommandPermissionLevel, cheatsRequired: boolean}} */ (b[0]);
-    reg.registerCommand(
-      {
-        permissionLevel: recht.permissionLevel,
-        cheatsRequired: recht.cheatsRequired,
-        name: `geld:${b[1]}`,
-        description: String(b[2]),
-        mandatoryParameters: /** @type {any} */ (b[3]),
-        optionalParameters: /** @type {any} */ (b[5] ?? []),
-      },
-      alsSpieler(/** @type {any} */ (b[4]), recht === jeder && !OHNE_SPERRE.includes(String(b[1])))
-    );
+    try {
+      reg.registerCommand(
+        {
+          permissionLevel: recht.permissionLevel,
+          cheatsRequired: recht.cheatsRequired,
+          name: `geld:${b[1]}`,
+          description: String(b[2]),
+          mandatoryParameters: /** @type {any} */ (b[3]),
+          optionalParameters: /** @type {any} */ (b[5] ?? []),
+        },
+        alsSpieler(/** @type {any} */ (b[4]), recht === jeder && !OHNE_SPERRE.includes(String(b[1])))
+      );
+    } catch (e) {
+      console.warn(`[Geldsystem] Befehl ${b[1]}: ${e}`); // die übrigen Befehle sollen trotzdem gehen
+    }
   }
 });
 
@@ -359,6 +407,7 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
 system.run(() => {
   initKonto();
   pruefeSortiment();
+  if (MODULE.bereiche) initBereiche(); // vor den anderen: Der Schutz gilt für alle Klicks
   initTruhen();
   initSteuern();
   initHud();
@@ -372,6 +421,17 @@ system.run(() => {
   initKuscheltier();
   initEssen();
   initWeihnachten();
+  initSchuss();
+  initFischer();
+  initSpender();
+  initZugriff();
+  initZeitung();
+  initStrukturen();
+  initRestaurant();
+  initStrafen();
+  initPflanzer();
+  if (MODULE.makler) initWerbetafeln();
+  if (MODULE.tierheim) initTierheim();
 
   world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
     if (initialSpawn) spielerKommt(player);
@@ -383,6 +443,8 @@ system.run(() => {
     if (istGutschein(itemStack.typeId)) einloesenInHand(p);
     else if (itemStack.typeId === SHOP_ITEM) oeffneShop(p);
     else if (itemStack.typeId === KREDITKARTE) karteBenutzen(p);
+    else if (itemStack.typeId === KOCHLOEFFEL) restaurantMenue(p);
+    else if (itemStack.typeId === ZEITUNG_ITEM) zeitungBenutzen(p, itemStack);
   });
 
   // Spieler, die beim Laden des Packs schon online sind (z. B. nach /reload)

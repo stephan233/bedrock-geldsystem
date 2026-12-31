@@ -1,9 +1,15 @@
 // /geld:selbsttest – nur für die Serverkonsole: prüft hoch über dem Startpunkt Teile, die von der Minecraft-Version
 // abhängen (Gruppentruhe, Buch, Blöcke, Items). Das Ergebnis steht im Log, alles wird wieder aufgeräumt.
 
-import { BlockPermutation, EnchantmentTypes, ItemStack, system, world } from "@minecraft/server";
-import { ESSEN } from "./config.js";
+import { BlockPermutation, EffectTypes, EnchantmentTypes, ItemStack, ItemTypes, system, world } from "@minecraft/server";
+import { ESSEN, TIERHEIM } from "./config.js";
+import { EXTRA_FIGUREN, EXTRA_KUSCHELTIERE } from "./extras.js";
+import { schnellladen } from "./schuss.js";
+import { pruefe as pruefeSpender } from "./spender.js";
+import { pflanze } from "./pflanzer.js";
 import { mitLager } from "./gruppentruhe.js";
+import { lassFrei, tierbox, zaehmbar, ZAHM } from "./tierheim.js";
+import { baueTafel, BILDER } from "./werbetafel.js";
 
 const GEBIET = "geld_selbsttest";
 const warte = (t) => new Promise((r) => void system.runTimeout(() => r(undefined), t));
@@ -84,12 +90,117 @@ export async function selbsttest() {
       const fehlt = ESSEN.menues.filter((x) => x.id.startsWith("geld:") && !new ItemStack(x.id).getComponent("minecraft:food"));
       return fehlt.length === 0 || fehlt.map((x) => x.id).join();
     });
+    pruefe("Zusätze", () => {
+      const ids = [...Object.keys(EXTRA_KUSCHELTIERE), ...Object.keys(EXTRA_FIGUREN)];
+      const fehlt = ids.filter((id) => ItemTypes.get(id) === undefined);
+      return fehlt.length === 0 || fehlt.join();
+    });
+    pruefe("Spender drehen", () => {
+      const b = dim.getBlock(ort);
+      b.setPermutation(BlockPermutation.resolve("minecraft:dropper", { facing_direction: 2 }));
+      b.getComponent("minecraft:inventory").container.setItem(0, new ItemStack("minecraft:dirt", 3));
+      b.north().setType("minecraft:dispenser");
+      const geaendert = pruefeSpender(b);
+      const r = b.permutation.getState("facing_direction");
+      const n = b.getComponent("minecraft:inventory").container.getItem(0)?.amount;
+      b.getComponent("minecraft:inventory").container.setItem(0, undefined);
+      b.north().setType("minecraft:air");
+      b.setType("minecraft:air");
+      return (geaendert && r !== 2 && n === 3) || `${geaendert}, Richtung ${r}, Inhalt ${n}`;
+    });
+    pruefe("Schnellladen", () => {
+      const s = new ItemStack("minecraft:crossbow", 1);
+      s.getComponent("minecraft:enchantable")?.addEnchantment({ type: EnchantmentTypes.get("quick_charge"), level: 1 });
+      return schnellladen(s);
+    });
+    pruefe("Pfeil mit Namen", () => {
+      const e = dim.spawnEntity("minecraft:arrow", ort);
+      e.nameTag = "§c";
+      const ok = e.nameTag === "§c" && e.getComponent("minecraft:projectile") !== undefined;
+      dim.spawnParticle("geld:schuss", ort);
+      e.remove();
+      return ok;
+    });
+    pruefe("Zeitung und Karte merken sich Daten", () => {
+      const e = dim.spawnEntity(/** @type {any} */ ("geld:zeitung"), ort);
+      e.setDynamicProperty("geld:nr", 7);
+      const n = e.getDynamicProperty("geld:nr");
+      e.remove();
+      const s = new ItemStack("geld:schatzkarte", 1);
+      s.setDynamicProperty("geld:ziel", "x");
+      return (n === 7 && s.getDynamicProperty("geld:ziel") === "x") || `${n}, ${s.getDynamicProperty("geld:ziel")}`;
+    });
+    pruefe("Sitzkissen", () => {
+      const e = dim.spawnEntity(/** @type {any} */ ("geld:sitzkissen"), ort);
+      const sitze = e.getComponent("minecraft:rideable")?.seatCount;
+      e.remove();
+      return sitze === 1 || `Sitze ${sitze}`;
+    });
+    for (const g of ESSEN.nurRestaurant) pruefe(g.name, () => new ItemStack(g.id, 1).typeId === g.id);
+    for (const [art, name] of Object.values(TIERHEIM.tiere).flatMap((k) => k.arten)) {
+      pruefe(`Tier ${name}`, () => {
+        // Zahme Arten 20-mal, weil Minecraft manchmal ein Jungtier würfelt.
+        for (let i = 0; i < (ZAHM.includes(art) ? 20 : 1); i++) {
+          const e = lassFrei(dim, ort, art, "Test", undefined);
+          const zahm = zaehmbar(e);
+          const ok = e.typeId === `minecraft:${art}` && e.nameTag === "Test" && (zahm || !ZAHM.includes(art));
+          const text = `${e.typeId}, zähmbar ${zahm}, Versuch ${i + 1}`;
+          e.remove();
+          if (!ok) return text;
+        }
+        return true;
+      });
+    }
+    pruefe("Transportbox im Lager", () => {
+      mitLager(dim, ort, undefined, "geld:selbsttest_a", (c) => c.setItem(0, tierbox("wolf", "Hund", "Bello")));
+      const s = mitLager(dim, ort, "geld:selbsttest_a", undefined, (c) => c.getItem(0)?.clone());
+      return (s?.getDynamicProperty("geld:tier") === "wolf" && s.getDynamicProperty("geld:tiername") === "Bello") || `${s?.typeId} ${s?.getDynamicProperty("geld:tier")}`;
+    });
+    try {
+      const w = baueTafel(dim, { nr: 0, x: Math.floor(ort.x), y: ort.y, z: Math.floor(ort.z), r: 1, tafel: { v: 0, gross: true, bild: BILDER.length - 1, text: "Test Text" } });
+      await warte(3);
+      const wert = `${w[0].getProperty("geld:bild")} ${w[0].getProperty("geld:gross")} ${w[1].nameTag} ${Math.round(w[0].getRotation().y)}`;
+      log("Werbetafel", wert === `${BILDER.length - 1} 1 §fTest Text 90`, wert);
+      w.forEach((e) => e.remove());
+    } catch (e) {
+      log("Werbetafel", false, String(e));
+    }
+    try {
+      const e = dim.spawnEntity(/** @type {any} */ ("geld:tierpfleger"), ort);
+      e.setDynamicProperty("geld:name", "Test");
+      const x = e.location.x;
+      e.addEffect("freezing", 40);
+      await warte(3);
+      log("Tierpfleger", e.isValid && e.location.x === x && e.getDynamicProperty("geld:name") === "Test", String(e.isValid));
+      e.remove();
+    } catch (e) {
+      log("Tierpfleger", false, String(e));
+    }
+    pruefe("Frost", () => EffectTypes.get("freezing") !== undefined);
+    pruefe("Pflanzer", () => {
+      const gras = dim.getBlock({ ...ort, y: ort.y - 12 });
+      gras.setType("minecraft:grass_block");
+      const ok = pflanze(gras);
+      const stamm = gras.above(1).typeId;
+      for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) for (let y = 0; y <= 7; y++) {
+        const b = gras.offset({ x, y, z });
+        if (["minecraft:oak_log", "minecraft:oak_leaves", "minecraft:dirt"].includes(b?.typeId ?? "")) b?.setType("minecraft:air");
+      }
+      return (ok && stamm === "minecraft:oak_log") || `${ok} ${stamm}`;
+    });
+    pruefe("Absperrband", () => {
+      const b = dim.getBlock(ort);
+      b.setPermutation(BlockPermutation.resolve("geld:absperrband", /** @type {any} */ ({ "geld:richtung": 1 })));
+      const ok = b.typeId === "geld:absperrband";
+      b.setType("minecraft:air");
+      return ok;
+    });
     pruefe("Rahmen", () => typeof BlockPermutation.resolve("minecraft:frame").getState("facing_direction") === "number");
     pruefe("Bett", () => {
       const p = BlockPermutation.resolve("minecraft:bed");
       return (typeof p.getState("head_piece_bit") === "boolean" && typeof p.getState("direction") === "number") || JSON.stringify(p.getAllStates());
     });
-    for (const id of ["schnurrbart", "kreditkarte", "wintermuetze", "kuscheltier", "zylinder", "peruecke", "weihnachtsmuetze", "weihnachtsjacke", "weihnachtshose", "weihnachtsstiefel", "kohla", "rote_kuh", "wasser"]) pruefe(id, () => new ItemStack(`geld:${id}`, 1).typeId === `geld:${id}`);
+    for (const id of ["schnurrbart", "kreditkarte", "wintermuetze", "fischerhut", "zeitung", "schatzkarte", "kochmuetze", "kochloeffel", "sitzkissen", "absperrband", "kuscheltier", "kuschel_schattenling", "kuschel_hai", "kuschel_wolf", "kuschel_schwein", "zylinder", "peruecke", "weihnachtsmuetze", "weihnachtsjacke", "weihnachtshose", "weihnachtsstiefel", "kohla", "kohla_eis", "tierbox", "maklerhemd", "rote_kuh", "wasser", "dollarmuenze", "dollarschein", "pflanzer"]) pruefe(id, () => new ItemStack(`geld:${id}`, 1).typeId === `geld:${id}`);
   } finally {
     for (const id of ["geld:selbsttest_a", "geld:selbsttest_b"]) world.structureManager.delete(id);
     dim.runCommand(`tickingarea remove ${GEBIET}`);
