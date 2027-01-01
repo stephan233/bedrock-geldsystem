@@ -2,13 +2,14 @@
 // abhängen (Gruppentruhe, Buch, Blöcke, Items). Das Ergebnis steht im Log, alles wird wieder aufgeräumt.
 
 import { BlockPermutation, EffectTypes, EnchantmentTypes, ItemStack, ItemTypes, system, world } from "@minecraft/server";
-import { ESSEN, TIERHEIM } from "./config.js";
+import { ESSEN, TIERHEIM, UEBERRASCHUNG } from "./config.js";
 import { EXTRA_FIGUREN, EXTRA_KUSCHELTIERE } from "./extras.js";
 import { schnellladen } from "./schuss.js";
 import { pruefe as pruefeSpender } from "./spender.js";
 import { pflanze } from "./pflanzer.js";
 import { mitLager } from "./gruppentruhe.js";
 import { lassFrei, tierbox, zaehmbar, ZAHM } from "./tierheim.js";
+import { AXT, abbaubar, baum, beute, SPITZHACKE } from "./werkzeuge.js";
 import { baueTafel, BILDER } from "./werbetafel.js";
 
 const GEBIET = "geld_selbsttest";
@@ -176,12 +177,48 @@ export async function selbsttest() {
     } catch (e) {
       log("Tierpfleger", false, String(e));
     }
+    for (const [name, id, soll] of [["Stein", "stone", "cobblestone"], ["Diamanterz", "diamond_ore", "diamond"], ["Obsidian", "obsidian", "obsidian"], ["Erde", "dirt", "dirt"], ["Tiefenschiefer", "deepslate", "cobbled_deepslate"]])
+      pruefe(`Spitzhacke ${name}`, () => {
+        const b = dim.getBlock(ort);
+        b.setType(`minecraft:${id}`);
+        const geht = abbaubar(b.permutation);
+        const s = beute(b, new ItemStack(SPITZHACKE, 1));
+        b.setType("minecraft:air");
+        return (geht && s[0]?.typeId === `minecraft:${soll}`) || `abbaubar ${geht}, ${s.map((x) => x.typeId).join()}`;
+      });
+    pruefe("Spitzhacke mit Behutsamkeit", () => {
+      const s = new ItemStack(SPITZHACKE, 1);
+      s.getComponent("minecraft:enchantable").addEnchantment({ type: EnchantmentTypes.get("silk_touch"), level: 1 });
+      const b = dim.getBlock(ort);
+      b.setType("minecraft:stone");
+      const r = beute(b, s)[0]?.typeId;
+      b.setType("minecraft:air");
+      return r === "minecraft:stone" || String(r);
+    });
+    pruefe("Spitzhacke verschont Holz und Grundgestein", () => !["oak_planks", "bedrock", "chest"].some((x) => abbaubar(BlockPermutation.resolve(`minecraft:${x}`))) || ["oak_planks", "bedrock", "chest"].filter((x) => abbaubar(BlockPermutation.resolve(`minecraft:${x}`))).join());
+    for (const id of UEBERRASCHUNG.eier.map((x) => `geld:ei_${x.preis}`)) pruefe(id, () => new ItemStack(id, 1).typeId === id);
+    pruefe("Gewinne", () => {
+      const fehlt = Object.values(UEBERRASCHUNG.preise).flat().filter((x) => ItemTypes.get(x.id) === undefined);
+      return fehlt.length === 0 || fehlt.map((x) => x.id).join();
+    });
+    for (const id of ["schein_plus", "schein_minus", "hungerkeule", "herz"]) pruefe(`Partikel ${id}`, () => (dim.spawnParticle(`geld:${id}`, ort), true));
+    try {
+      const e = dim.spawnEntity(/** @type {any} */ ("geld:eierhaendler"), ort);
+      await warte(3);
+      log("Eierhändler", e.isValid && e.typeId === "geld:eierhaendler");
+      e.remove();
+    } catch (e) {
+      log("Eierhändler", false, String(e));
+    }
     pruefe("Frost", () => EffectTypes.get("freezing") !== undefined);
     pruefe("Pflanzer", () => {
       const gras = dim.getBlock({ ...ort, y: ort.y - 12 });
       gras.setType("minecraft:grass_block");
       const ok = pflanze(gras);
       const stamm = gras.above(1).typeId;
+      const holz = stamm === "minecraft:oak_log" ? baum(gras.above(1), stamm) : [];
+      const brett = holz.length ? beute(holz[0], new ItemStack(AXT, 1)).map((s) => s.typeId).join() : "";
+      log("Axt findet den Baum", holz.length >= 3 && brett === stamm, `${holz.length} Stämme, ${brett}`);
       for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) for (let y = 0; y <= 7; y++) {
         const b = gras.offset({ x, y, z });
         if (["minecraft:oak_log", "minecraft:oak_leaves", "minecraft:dirt"].includes(b?.typeId ?? "")) b?.setType("minecraft:air");
@@ -200,7 +237,7 @@ export async function selbsttest() {
       const p = BlockPermutation.resolve("minecraft:bed");
       return (typeof p.getState("head_piece_bit") === "boolean" && typeof p.getState("direction") === "number") || JSON.stringify(p.getAllStates());
     });
-    for (const id of ["schnurrbart", "kreditkarte", "wintermuetze", "fischerhut", "zeitung", "schatzkarte", "kochmuetze", "kochloeffel", "sitzkissen", "absperrband", "kuscheltier", "kuschel_schattenling", "kuschel_hai", "kuschel_wolf", "kuschel_schwein", "zylinder", "peruecke", "weihnachtsmuetze", "weihnachtsjacke", "weihnachtshose", "weihnachtsstiefel", "kohla", "kohla_eis", "tierbox", "maklerhemd", "rote_kuh", "wasser", "dollarmuenze", "dollarschein", "pflanzer"]) pruefe(id, () => new ItemStack(`geld:${id}`, 1).typeId === `geld:${id}`);
+    for (const id of ["schnurrbart", "kreditkarte", "wintermuetze", "fischerhut", "zeitung", "schatzkarte", "kochmuetze", "kochloeffel", "sitzkissen", "absperrband", "kuscheltier", "kuschel_schattenling", "kuschel_hai", "kuschel_wolf", "kuschel_schwein", "zylinder", "peruecke", "weihnachtsmuetze", "weihnachtsjacke", "weihnachtshose", "weihnachtsstiefel", "kohla", "kohla_eis", "tierbox", "maklerhemd", "spitzhacke", "axt", "grubenhelm", "anzug", "anzughose", "graue_haare", "handschellen", "rote_kuh", "wasser", "dollarmuenze", "dollarschein", "pflanzer"]) pruefe(id, () => new ItemStack(`geld:${id}`, 1).typeId === `geld:${id}`);
   } finally {
     for (const id of ["geld:selbsttest_a", "geld:selbsttest_b"]) world.structureManager.delete(id);
     dim.runCommand(`tickingarea remove ${GEBIET}`);

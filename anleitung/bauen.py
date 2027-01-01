@@ -36,10 +36,20 @@ GW = {k: {a: int(b) for a, b in re.findall(r"(\w+): (\d+)", v)} for k, v in re.f
 
 block = lambda name: {k: int(v) for k, v in re.findall(r"(\w+):\s*(\d+)", src.split(f"export const {name}")[1].split("};")[0])}
 CL, MA = block("BEREICH"), block("MAKLER")
+UE = src.split("export const UEBERRASCHUNG")[1].split("\n};")[0]
+UETAGE, UEMAX = (int(re.search(rf"\b{k}: (\d+)", UE)[1]) for k in ("tage", "max"))
+EIER = re.findall(r"preis: (\d+), chancen: \{ klein: ([\d.]+), mittel: ([\d.]+), gut: ([\d.]+), haupt: ([\d.]+)", UE)
+komma = lambda x: f"{round(float(x), 2):g}".replace(".", ",") + " %"
+EIERTABELLE = "".join(
+    f"<tr><td><b>{p} $</b></td><td class='z'>{komma(100 - sum(map(float, c)))}</td>" + "".join(f"<td class='z'>{komma(x)}</td>" for x in c) + "</tr>" for p, *c in EIER
+)
+tausend = lambda n: f"{n:,}".replace(",", ".")
+HAFT = f"{tausend(GE['maxHaft'])} Minecraft-Tage, das sind rund {round(GE['maxHaft'] * 20 / 1440)} echte Tage"
 tiere = sorted(((int(p), n) for n, p in re.findall(r'name: "([^"]+)", preis: (\d+), (?:wasser: true, )?arten', src)))
 
 NAMEN = dict(re.findall(r'(\w+):\s*"([^"]*)"', (CONFIG.parent / "namen.js").read_text(encoding="utf-8")))
 BANK, KURZ, AUTOMAT = NAMEN["bank"], NAMEN["kurz"], NAMEN["automat"]
+PRAESIDENT = NAMEN["praesident"]
 BANKTITEL = BANK if BANK == KURZ else f"{BANK} ({KURZ})"
 
 kategorien = []
@@ -60,7 +70,7 @@ RE = lambda k: re.search(rf"export const RESTAURANT = .*?\b{k}: (\d+)", src, re.
 ORTE = (CONFIG.parent / "strukturen_daten.js").read_text(encoding="utf-8").split("export const ORTE")[1]
 strukt = [(n, int(p)) for k, n, p in re.findall(r'(\w+): \{ name: "([^"]+)", preis: (\d+), dim', src) if re.search(rf"\b{k}: ?\"", ORTE)]
 STRUKTUREN = "" if not strukt else (
-    "<h2><span class='nr'>20</span>Strukturen</h2><p>Shop → Kaufen → <b>Strukturen</b>: Du kaufst die Koordinaten der nächsten bekannten Struktur, die du noch nicht hast. "
+    "<h2><span class='nr'>21</span>Strukturen</h2><p>Shop → Kaufen → <b>Strukturen</b>: Du kaufst die Koordinaten der nächsten bekannten Struktur, die du noch nicht hast. "
     f"Für {zahl('KARTE_PREIS'):,} $ mehr".replace(",", ".") + " gibt es eine <b>Karte</b>: In der Hand zeigt sie dir Richtung und Entfernung. Gekaufte Orte findest du jederzeit unter „Meine Strukturen“.</p><p>"
     + " · ".join(f"{n} <b>{p:,} $</b>".replace(",", ".") for n, p in strukt) + "</p>"
 )
@@ -211,8 +221,8 @@ Auffüllen: einfach Truhe öffnen und neue Ware reinlegen. Preis ändern: Schild
 <div class="zwei">
   <div class="box"><h3>Konten</h3>
     <ul>
-      <li>Bis zu <b>{BK["maxKonten"]} Konten</b>, jedes kostet einmalig <b>{fmt(BK["kontoGebuehr"])}</b> (geht an die Staatskasse). Ein leeres Konto kannst du wieder löschen.</li>
-      <li><b>Eigener Geldautomat</b> für deine Basis: im Shop unter <b>Kaufen → Beantragen</b>. Wird der Antrag erledigt, bekommst du den Automaten und stellst ihn selbst auf.</li>
+      <li>Bis zu <b>{BK["maxKonten"]} Konten</b>, jedes kostet einmalig <b>{fmt(BK["kontoGebuehr"])}</b> (geht an die Bank). Ein leeres Konto kannst du wieder löschen.</li>
+      <li><b>Eigener Geldautomat</b> für deine Basis: im Shop unter <b>Beantragen und Anklage</b>. Wird der Antrag erledigt, bekommst du den Automaten und stellst ihn selbst auf.</li>
       <li><b>Einzahlen</b> geht überall mit <span class="cmd">/bank</span>, <b>Abheben</b> nur am Geldautomaten – höchstens <b>{fmt(BK["maxAbhebenProTag"])}</b> pro Konto und Minecraft-Tag. Dabei fliegen Geldscheinbündel aus dem Automaten.</li>
       <li><b>Zinsen:</b> {fmt(BK["zinsProHundert"])} je volle 100 $ auf dem Konto, alle {BK["zinsAlleTage"]} Minecraft-Tage, an denen du online warst.</li>
     </ul></div>
@@ -232,8 +242,8 @@ die im Shop mehr als {fmt(BK["pfandAb"])} wert sind, gehen an die Bank.</div>
 <p><b>Diese Berufe kannst du kaufen</b> (Shop → Kaufen → Berufe). Du kannst einen haben, ein Wechsel kostet neu:</p>
 <table>
   <tr><th>Beruf</th><th>Preis</th><th>Bonus sofort</th></tr>
-  <tr><td><b>Holzfäller</b></td><td>{fmt(GW["holzfaeller"]["preis"])}</td><td>+{fmt(GW["holzfaeller"]["stamm"])} pro Holzstamm (mit dem Verkauf für 9 $ also 16 $)</td></tr>
-  <tr><td><b>Minengräber</b></td><td>{fmt(GW["minengraeber"]["preis"])}</td><td>+{fmt(GW["minengraeber"]["erz"])} pro Erz, +{fmt(GW["minengraeber"]["stein"])} pro Stein (Bruchstein zählt nicht)</td></tr>
+  <tr><td><b>Holzfäller</b></td><td>{fmt(GW["holzfaeller"]["preis"])}</td><td>+{fmt(GW["holzfaeller"]["stamm"])} pro Holzstamm (mit dem Verkauf für 9 $ also {9 + GW["holzfaeller"]["stamm"]} $)</td></tr>
+  <tr><td><b>Minengräber</b></td><td>{fmt(GW["minengraeber"]["preis"])}</td><td>+{fmt(GW["minengraeber"]["erz"])} pro Erz, +{fmt(GW["minengraeber"]["stein"])} pro Stein (Bruchstein zählt nicht), dazu ein gelber <b>Grubenhelm</b> mit Lampe</td></tr>
   <tr><td><b>Winterdienst</b></td><td>{fmt(GW["winterdienst"]["preis"])}</td><td>+{fmt(GW["winterdienst"]["schnee"])} pro Schnee und Eis (Schnee von Schneegolems zählt nicht), dazu eine <b>Wintermütze</b></td></tr>
   <tr><td><b>Fischer</b></td><td>{fmt(GW["fischer"]["preis"])}</td><td>+{fmt(GW["fischer"]["fisch"])} pro geangeltem Fisch, dazu ein großer <b>Fischerhut</b></td></tr>
   <tr><td><b>Restaurantbetreiber</b></td><td>{fmt(GW["restaurant"]["preis"])}</td><td>eigenes Restaurant (Kapitel 16), dazu <b>Kochmütze</b> und <b>Kochlöffel</b></td></tr>
@@ -245,15 +255,15 @@ die im Shop mehr als {fmt(BK["pfandAb"])} wert sind, gehen an die Bank.</div>
   <tr><td><b>Bankdirektor</b></td><td>leitet die Bank: Kredite, Anträge, kann Spielern mit Begründung die Banknutzung verweigern; trägt einen <b>Schnurrbart</b> und hat eine <b>Kreditkarte</b></td></tr>
   <tr><td><b>Richter</b></td><td>bearbeitet Anklagen, führt Verhandlungen und fällt Urteile; trägt <b>Perücke</b> und <b>Hammer</b></td></tr>
   <tr><td><b>Bürgermeister</b></td><td>bearbeitet Anträge und trägt in seiner Amtszeit einen <b>Zylinder</b></td></tr>
+  <tr><td><b>{PRAESIDENT}</b></td><td>darf alles, was der Bürgermeister darf, verwaltet die Staatskasse und legt die Steuer fest; trägt <b>Anzug, Krawatte und graue Haare</b></td></tr>
   <tr><td><b>Weihnachtsmann</b></td><td>verschenkt Items aus dem Shop und trägt das ganze <b>Kostüm</b> mit Bart und Bauch</td></tr>
   <tr><td><b>Journalist</b></td><td>schreibt die Zeitung und bekommt Verkaufspreis und Trinkgeld</td></tr>
   <tr><td><b>Gesundheitsamt</b></td><td>prüft Restaurants und kann sie schließen</td></tr>
   <tr><td><b>Operator</b></td><td>Admin des Servers</td></tr>
 </table>
-<p>Zylinder, Perücke, Schnurrbart, Wintermütze, Fischerhut und Kochmütze schützen wie ein <b>Netherithelm</b>, das Weihnachtskostüm wie eine ganze Netheritrüstung, das Hemd des Maklers etwas weniger als ein Eisenharnisch. Alles geht nie kaputt.</p>
+<p>Zylinder, Perücke, Schnurrbart, graue Haare, Grubenhelm, Wintermütze, Fischerhut und Kochmütze schützen wie ein <b>Netherithelm</b>, Weihnachtskostüm und Anzug wie Netheritrüstung, das Hemd des Maklers etwas weniger als ein Eisenharnisch. Alles geht nie kaputt.</p>
 <p><b>Kuscheltiere</b> gibt es nicht zu kaufen, nur Operatoren verschenken sie. Klick mit einem Kuscheltier auf ein Bett, dann liegt es auf dem Kissen.
-<b>Waffen:</b> Verzauberte Armbrüste sehen aus wie Blaster, mit <b>Schnellladen</b> schießen sie rot.
-<b>Werfer und Spender</b> dürfen nicht aufeinander zeigen: Sie drehen sich weg, und ist keine Seite frei, gehen sie kaputt.</p>
+<b>Waffen:</b> Verzauberte Armbrüste sehen aus wie Blaster, mit <b>Schnellladen</b> schießen sie rot.</p>
 
 <h2><span class="nr">11</span>Weihnachten</h2>
 <ul>
@@ -264,7 +274,7 @@ die im Shop mehr als {fmt(BK["pfandAb"])} wert sind, gehen an die Bank.</div>
 <h2><span class="nr">12</span>Gericht</h2>
 <p>Hat dir jemand Unrecht getan? Dann kannst du ihn vor Gericht bringen.</p>
 <ol>
-  <li><b>Anklage erheben:</b> im Shop unter <b>Kaufen → Anklage</b>. Grund aufschreiben und Spieler auswählen. Das kostet <b>{fmt(GE["kosten"])}</b> an den Staat – auch wenn die Anklage abgelehnt wird.</li>
+  <li><b>Anklage erheben:</b> im Shop unter <b>Beantragen und Anklage</b>. Grund aufschreiben und Spieler auswählen. Das kostet <b>{fmt(GE["kosten"])}</b> an den Staat – auch wenn die Anklage abgelehnt wird.</li>
   <li><b>Prüfung:</b> Admins und Richter sehen die Anklage und legen einen Termin fest oder lehnen sie ab. Erst mit dem Termin bekommen alle Beteiligten Ort, Zeit und Grund – auch wer gerade offline ist.</li>
   <li><b>Verhandlung:</b> Ein Richter eröffnet sie. Das geht nur, wenn Ankläger, alle Angeklagten, der Richter und ein Operator online sind.</li>
   <li><b>Urteil:</b> Der Richter schlägt es vor, der Operator muss zustimmen. Erst dann gilt es, und alle erfahren davon.</li>
@@ -275,7 +285,7 @@ die im Shop mehr als {fmt(BK["pfandAb"])} wert sind, gehen an die Bank.</div>
   <div class="box"><h3>Recht für den Ankläger</h3>
     <p><b>Verwarnung</b> oder <b>Strafe</b>: Gefängnis, Sperre, Exil, Geldstrafe, Pfändung wertvoller Items oder eine eigene Entscheidung – auch mehreres zusammen.</p></div>
 </div>
-<div class="tipp warn"><b>Gefängnis:</b> höchstens {GE["maxHaft"]} Minuten. Die Zeit läuft nur, während du online bist. Danach kommst du dorthin zurück, wo du vorher warst.<br><b>Sperre:</b> Eine Zeit lang kein Teleportieren und kein Geldsystem. <b>Exil:</b> Du landest weit weg von zu Hause und bist dort zusätzlich gesperrt. Auch hier läuft die Zeit nur online, und nach dem Exil kommst du von selbst zurück.</div>
+<div class="tipp warn"><b>Gefängnis:</b> höchstens {HAFT}. Die Zeit läuft auch, während du offline bist. Du trägst so lange <b>Handschellen</b>, deinen Brustpanzer bekommst du danach zurück. Dann kommst du auch dorthin zurück, wo du vorher warst. <b>Besuch</b> für {GE["besuchMinuten"]} Minuten kann jeder beantragen: Shop → Beantragen und Anklage → Beantragen → Gefängnisbesuch. Ist er erlaubt, trittst du ihn an derselben Stelle an.<br><b>Sperre:</b> Eine Zeit lang kein Teleportieren und kein Geldsystem. <b>Exil:</b> Du landest weit weg von zu Hause und bist dort zusätzlich gesperrt. Hier läuft die Zeit nur online, und nach dem Exil kommst du von selbst zurück.</div>
 
 <h2><span class="nr">13</span>Abstimmungen</h2>
 <p>Startet ein Operator eine Abstimmung, öffnet sich bei allen ein Stimmzettel. Später abstimmen: <span class="cmd">/abstimmen</span> oder im Shop. Jeder hat eine Stimme, die Wahl ist geheim, und nur die Operatoren sehen das Ergebnis.</p>
@@ -294,10 +304,10 @@ die im Shop mehr als {fmt(BK["pfandAb"])} wert sind, gehen an die Bank.</div>
 benutzen = lesen, auf einen Block klicken = hinlegen, dann kann sie jeder lesen. Schleichen + Klick nimmt sie wieder mit. Beim Lesen kannst du einmal bis zu 100 $ Trinkgeld geben.</p>
 
 <h2><span class="nr">16</span>Restaurants</h2>
-<p><b>Essen gehen:</b> Shop → Kaufen → <b>Lokale</b> (oder <span class="cmd">/lokale</span>) zeigt alle Restaurants mit Betreiber und Speisekarte und bringt dich hin. Setz dich dort auf ein <b>Sitzkissen</b>, dann öffnet sich die Karte zum Bestellen. Ein Getränk gehört immer dazu.</p>
-<p><b>Eigenes Restaurant:</b> Kauf den Beruf <b>Restaurantbetreiber</b>. Alles Weitere steht unter <span class="cmd">/restaurant</span>, du kannst auch den Kochlöffel benutzen:</p>
+<p><b>Essen gehen:</b> Shop → <b>Lokale</b> (oder <span class="cmd">/lokale</span>) zeigt alle Restaurants mit Betreiber und Speisekarte und bringt dich hin. Setz dich dort auf ein <b>Sitzkissen</b>, dann öffnet sich die Karte zum Bestellen. Ein Getränk gehört immer dazu.</p>
+<p><b>Eigenes Restaurant:</b> Kauf den Beruf <b>Restaurantbetreiber</b>. Alles Weitere steht unter <span class="cmd">/restaurant</span>:</p>
 <ol>
-  <li>Namen geben und <b>Eingang hier festlegen</b>. Dorthin teleportieren sich die Gäste, und du selbst über <span class="cmd">/restaurant</span> → <b>Hinteleportieren</b>.</li>
+  <li>Namen geben und <b>Eingang hier festlegen</b>. Dorthin teleportieren sich die Gäste, und du selbst auch: einfach den <b>Kochlöffel</b> benutzen. Schleichen + benutzen öffnet das Menü.</li>
   <li><b>Speisen auswählen</b> und <b>Preise festlegen</b> (1 bis {RE("maxPreis")} $).</li>
   <li>Geld in die Kasse legen und <b>Gerichte einkaufen</b>: {RE("einkauf")} $ pro Stück. Zwölf Gerichte gibt es nur im Restaurant, zum Beispiel Königsberger Klopse, Salat, Kaiserschmarrn und Crêpe. Die Einnahmen landen in der Kasse, auch wenn du offline bist.</li>
   <li><b>Sitzkissen</b> aufstellen, höchstens {RE("umkreis")} Blöcke vom Eingang entfernt. Es gibt sie im Shop unter „Besonderes“. Schleichen + Klick hebt sie wieder auf.</li>
@@ -306,7 +316,7 @@ benutzen = lesen, auf einen Block klicken = hinlegen, dann kann sie jeder lesen.
 <p>Das <b>Gesundheitsamt</b> kann ein Restaurant für eine Weile schließen. Wechselst du den Beruf, schließt dein Restaurant. Die Kasse bekommst du ausgezahlt, der Vorrat ist weg.</p>
 
 <h2><span class="nr">17</span>Bereiche und Grundstücke</h2>
-<p>Mit <span class="cmd">/claim</span> → <b>Hier sichern</b> (oder Shop → Kaufen → Bereiche und Grundstücke) gehört dir das Gebiet um dich herum: <b>{CL["breite"]} × {CL["breite"]} Blöcke, {CL["hoehe"]} hoch</b>, davon {CL["unten"]} Blöcke unter deinen Füßen. Das kostet <b>{fmt(CL["preis"])}</b>. Bereiche dürfen sich nicht überschneiden.</p>
+<p>Mit <span class="cmd">/claim</span> → <b>Hier sichern</b> (oder Shop → Grundstücke und Makler) gehört dir das Gebiet um dich herum: <b>{CL["breite"]} × {CL["breite"]} Blöcke, {CL["hoehe"]} hoch</b>, davon {CL["unten"]} Blöcke unter deinen Füßen. Das kostet <b>{fmt(CL["preis"])}</b>. Bereiche dürfen sich nicht überschneiden.</p>
 <ul>
   <li><b>Geschützt:</b> Andere können dort nichts setzen, abbauen, ausschütten oder anzünden und keine Truhen, Öfen und Schilder benutzen. Auch Explosionen machen nichts kaputt. Türen, Knöpfe, Werkbänke, Geldautomaten und Truhen-Shops funktionieren für alle.</li>
   <li><b>Mitbenutzer:</b> Wähle aus, wer bei dir mitbauen und alles benutzen darf.</li>
@@ -316,7 +326,7 @@ benutzen = lesen, auf einen Block klicken = hinlegen, dann kann sie jeder lesen.
 <div class="tipp warn"><b>Achtung:</b> Kolben, Wasser und Lava von außerhalb hält der Schutz nicht auf, und Tiere sind nicht geschützt. Lass am Rand etwas Platz. Du kannst höchstens {CL["maxProSpieler"]} Bereiche haben.</div>
 
 <h2><span class="nr">18</span>Makler</h2>
-<p>Ein Makler verkauft Items und Grundstücke für dich, auch wenn du offline bist. Alles unter <span class="cmd">/makler</span> oder Shop → Kaufen → <b>Makler</b>.</p>
+<p>Ein Makler verkauft Items und Grundstücke für dich, auch wenn du offline bist. Alles unter <span class="cmd">/makler</span> oder Shop → <b>Grundstücke und Makler</b>.</p>
 <ul>
   <li><b>Beauftragen:</b> Item in die Hand nehmen, <b>Makler beauftragen</b>, Makler und Preis (mindestens {fmt(MA["mindestpreis"])}) angeben. Beim Verkauf bekommt er <b>{MA["anteil"]} %</b>, du den Rest. Bis zum Verkauf kannst du dein Item unter „Meine Aufträge“ zurückholen.</li>
   <li><b>Kaufen:</b> unter <b>Angebote der Makler</b> oder mit einem Klick auf eine Werbetafel.</li>
@@ -327,22 +337,36 @@ benutzen = lesen, auf einen Block klicken = hinlegen, dann kann sie jeder lesen.
 <p>Klick einen <b>Tierpfleger</b> an (grüne Mütze mit Pfote). Nur bei ihm bekommst du Tiere, und jedes hat einen Namen, den du beim Adoptieren ändern kannst. Du bekommst eine <b>Transportbox</b>: Klick damit auf den Boden, dann kommt dein Tier heraus. Hund, Katze, Papagei, Pferd, Esel und Lama sind schon zahm. Fische kannst du nur im Wasser freilassen.</p>
 <p>{TIERE}</p>
 
+<h2><span class="nr">20</span>Überraschungseier und Sprenkel-Werkzeuge</h2>
+<p>Der Eierhändler mit dem grünen Hut verkauft Überraschungseier. Klick ihn an: Du siehst mit Bildern, was drin sein kann. Nimm das Ei in die Hand und benutze es, dann geht es auf. Jeder kann höchstens <b>{UEMAX} Eier in {UETAGE} Minecraft-Tagen</b> kaufen.</p>
+<table>
+  <tr><th>Ei</th><th class="z">leer</th><th class="z">Kleinigkeit</th><th class="z">gut</th><th class="z">richtig gut</th><th class="z">Hauptgewinn</th></tr>
+  {EIERTABELLE}
+</table>
+<p>Der <b>Hauptgewinn</b> ist ein Leuchtfeuer (Beacon) oder eines von zwei Werkzeugen, die es nirgends zu kaufen gibt und die nie kaputtgehen:</p>
+<ul>
+  <li><b>Sprenkel-Spitzhacke:</b> baut 3 × 3 Blöcke auf einmal ab. Schaust du nach vorn, steht die Fläche aufrecht, schaust du steil nach oben oder unten, liegt sie.</li>
+  <li><b>Sprenkel-Axt:</b> fällt den ganzen Baum, die Blätter verschwinden danach von selbst. Gebaute Holzhäuser bleiben stehen.</li>
+</ul>
+<p>Beide sind so stark wie Netherit und lassen Truhen und fremde Bereiche in Ruhe. Auch der Bonus für Minengräber und Holzfäller zählt für jeden Block.</p>
+
 {STRUKTUREN}
-<h2 class="seite"><span class="nr">{21 if STRUKTUREN else 20}</span>Preisliste des Shops</h2>
+<h2 class="seite"><span class="nr">{22 if STRUKTUREN else 21}</span>Preisliste des Shops</h2>
 <p>Für den <b>Preis</b> kaufst und verkaufst du. Steht rechts ein eigener Betrag, bekommst du beim <b>Verkauf</b> nur diesen.</p>
 <div class="preise">{preise}</div>
 
-<footer>Geldsystem{f" · {SERVER}" if SERVER else ""} · Stand Dezember 2026</footer>
+<footer>Geldsystem{f" · {SERVER}" if SERVER else ""} · Stand Januar 2027</footer>
 </body></html>
 """
 
 amt = KOPF + f"""
-<header><div><h1>Anleitung für Amtsträger</h1><p>Operatoren, Bürgermeister, Richter, Bankdirektor, Weihnachtsmann, Journalist und Gesundheitsamt{f" – {SERVER}" if SERVER else ""}</p></div><div class="gross">§</div></header>
+<header><div><h1>Anleitung für Amtsträger</h1><p>Operatoren, {PRAESIDENT}, Bürgermeister, Richter, Bankdirektor, Weihnachtsmann, Journalist und Gesundheitsamt{f" – {SERVER}" if SERVER else ""}</p></div><div class="gross">§</div></header>
 
 <p>Im Shop-Menü (Geldbeutel) gibt es für euch den Knopf <b>„Klagen und Beantragungen“</b>. Jeder sieht dort nur seinen Bereich:</p>
 <table>
   <tr><th></th><th>Klagen</th><th>Beantragungen und Kreditfristen</th><th>Bank-Verwaltung</th></tr>
   <tr><td><b>Operator</b></td><td>ja</td><td>ja</td><td>ja</td></tr>
+  <tr><td><b>{PRAESIDENT}</b></td><td>–</td><td>ja</td><td>–</td></tr>
   <tr><td><b>Bürgermeister</b></td><td>–</td><td>ja</td><td>–</td></tr>
   <tr><td><b>Richter</b></td><td>ja</td><td>–</td><td>–</td></tr>
   <tr><td><b>Bankdirektor</b></td><td>–</td><td>ja</td><td>ja</td></tr>
@@ -353,7 +377,7 @@ amt = KOPF + f"""
 <p>Du bearbeitest Beantragungen: im Shop-Menü oder mit <span class="cmd">/antraege</span>. Der Spieler bekommt bei jeder Änderung Bescheid.</p>
 <ul>
   <li><b>Als gesehen markieren</b>, <b>In Bearbeitung</b>, <b>Später</b>: Der Antrag bleibt offen.</li>
-  <li><b>Bearbeitet</b>: erledigt. Bei einem Geldautomaten bekommt der Spieler ihn sofort und darf ihn selbst aufstellen.</li>
+  <li><b>Bearbeitet</b>: erledigt. Bei einem Geldautomaten bekommt der Spieler ihn sofort und darf ihn selbst aufstellen. Einen Gefängnisbesuch darf er danach selbst antreten.</li>
   <li><b>Ablehnen</b>: am besten mit Begründung.</li>
   <li><b>„… Tage mehr für Kredit“</b>: Der Spieler möchte seinen Kredit später zurückzahlen. Genehmigen, ablehnen oder als gesehen markieren.</li>
 </ul>
@@ -365,7 +389,7 @@ amt = KOPF + f"""
   <li><b>Kreditzinsen einstellen:</b> 0 bis {BK["kreditzinsMax"]} %, einmalig beim Aufnehmen. Laufende Kredite ändern sich nicht.</li>
   <li><b>Banknutzung verweigern/erlauben:</b> nur mit Begründung, der Spieler bekommt sie zu lesen. Er kann dann nur noch seinen Kredit zurückzahlen.</li>
   <li><b>Kreditkarte:</b> Klick damit auf einen Geldautomaten, dann dreht er sich. Benutzt du sie in der Luft, kannst du dich zur Bank teleportieren.</li>
-  <li><b>Geld vom Staat leihen:</b> höchstens so viel, wie in der Staatskasse ist, ohne Zinsen und Frist. Die Schulden stehen oben in der Verwaltung, zurück geht es mit <b>Dem Staat zurückzahlen</b>. Operatoren und Bürgermeister bekommen jedes Mal eine Meldung.</li>
+  <li><b>Geld vom Staat leihen:</b> höchstens so viel, wie in der Staatskasse ist, dazu kommen die Zinsen, die {PRAESIDENT} oder Operatoren festlegen. Ist die Frist vorbei, wird das Geld von selbst vom Konto der Bank abgebucht. Das Leihen kann auch verboten sein. Die Schulden stehen oben in der Verwaltung, zurück geht es mit <b>Dem Staat zurückzahlen</b>. Operatoren und Bürgermeister bekommen jedes Mal eine Meldung.</li>
   <li><b>Standort der Bank hier festlegen:</b> einmal in der Bank stehen und anklicken, vorher funktioniert das Teleportieren nicht. Operatoren können das auch.</li>
   <li><b>Meldungen anzeigen:</b> was in der Bank passiert ist.</li>
 </ul>
@@ -382,7 +406,7 @@ amt = KOPF + f"""
   <tr><td>Recht für den Angeklagten</td><td>Der Ankläger zahlt jedem Angeklagten {fmt(GE["entschaedigung"])}.</td></tr>
   <tr><td>Verwarnung</td><td>Alle erfahren davon, sonst passiert nichts.</td></tr>
   <tr><td>Geldstrafe</td><td>geht an die Staatskasse, erst vom Bargeld, dann von den Konten</td></tr>
-  <tr><td>Gefängnis</td><td>1 bis {GE["maxHaft"]} Minuten, die Zeit läuft nur online</td></tr>
+  <tr><td>Gefängnis</td><td>1 bis {tausend(GE["maxHaft"])} Minecraft-Tage. Ein Tag dauert 20 Minuten, 72 Tage sind ein echter Tag. Die Zeit läuft auch offline. Bevor du das Urteil vorlegst, siehst du die echte Dauer</td></tr>
   <tr><td>Sperre</td><td>1 bis {GE["maxSperre"]} Minuten ohne Teleportieren und Geldsystem, die Zeit läuft nur online</td></tr>
   <tr><td>Exil</td><td>1 bis {GE["maxExil"]} Minuten, {fmt(GE["exilAbstand"]).replace(" $", "")} Blöcke weit weg und zusätzlich gesperrt. Geht nicht zusammen mit Gefängnis</td></tr>
   <tr><td>Pfändung</td><td>Items im Inventar, die im Shop mehr als {fmt(BK["pfandAb"])} kosten, gehen an die Staatskasse. Truhen bleiben unberührt.</td></tr>
@@ -393,8 +417,10 @@ amt = KOPF + f"""
 <h2 class="seite"><span class="nr">4</span>Operatoren</h2>
 <table>
   <tr><th>Befehl</th><th>Was passiert</th></tr>
-  <tr><td><span class="cmd">/job &lt;spieler&gt; &lt;amt&gt;</span></td><td>Bankdirektor, Richter, Bürgermeister, Weihnachtsmann, Journalist oder Gesundheitsamt ernennen, mit <code>Spieler</code> endet das Amt. Einfacher im Shop-Menü: <b>Ämter vergeben</b>, auch für Spieler, die offline sind</td></tr>
-  <tr><td><span class="cmd">/gefaengnis</span></td><td>Gefängnis dort festlegen, wo du stehst; Gefangene freilassen, Exil und Sperren beenden</td></tr>
+  <tr><td><span class="cmd">/job &lt;spieler&gt; &lt;amt&gt;</span></td><td>Bankdirektor, Richter, Bürgermeister, Präsident, Weihnachtsmann, Journalist oder Gesundheitsamt ernennen, mit <code>Spieler</code> endet das Amt. Einfacher im Shop-Menü: <b>Ämter vergeben</b>, auch für Spieler, die offline sind</td></tr>
+  <tr><td><span class="cmd">/gefaengnis</span></td><td><b>Zellen</b> dort festlegen, wo du stehst, so viele du willst; Gefangene jederzeit freilassen oder verlegen, Exil und Sperren beenden</td></tr>
+  <tr><td><span class="cmd">/praesident</span></td><td>Staatskasse, Steuer und Regeln für das Geld, das die Bank beim Staat leiht (Kapitel 8)</td></tr>
+  <tr><td><span class="cmd">/gluecksstand</span></td><td>Verkäufer für Überraschungseier genau dort aufstellen, wo du stehst. Umbenennen, umsetzen und schließen: anklicken → <b>Stand verwalten</b></td></tr>
   <tr><td><span class="cmd">/gericht</span></td><td>Klagen bearbeiten, Urteilen zustimmen</td></tr>
   <tr><td><span class="cmd">/abstimmen</span></td><td>Abstimmungen verwalten (auch im Shop-Menü)</td></tr>
   <tr><td><span class="cmd">/geben &lt;spieler&gt; &lt;betrag&gt;</span></td><td>Geld geben, negativ = abziehen, <code>@a</code> = alle</td></tr>
@@ -414,11 +440,11 @@ amt = KOPF + f"""
 <p>Stell dich dorthin, wo die Mitte der Tafel stehen soll, und schau in die Richtung, in die sie zeigen soll. Halte 4 Blöcke Breite und 3 Blöcke Höhe frei. Ist ein Platz festgelegt, stellt ein Makler dort seine Tafel auf. Sie bleibt, bis er oder ein Operator sie abnimmt.</p>
 <h3>Spieler-Zugriff</h3>
 <p>Shop-Menü → <b>Spieler-Zugriff</b> → Spieler wählen: Bargeld, Bankkonten, Inventar, Rüstung und Endertruhe ansehen und ändern. <b>Jede Änderung wird allen Operatoren gemeldet</b> und steht im Protokoll.
-Ist der Spieler offline, siehst du bei den Items den letzten Stand und kannst nur Geld ändern. Werfer und Spender, die aufeinander zeigen, können nur Operatoren bauen.</p>
+Ist der Spieler offline, siehst du bei den Items den letzten Stand und kannst nur Geld ändern.</p>
 <h3>Pflanzer</h3>
 <p>Den Stab gibt es nur im Kreativmodus, und er funktioniert nur bei Operatoren. Klick damit auf einen Grasblock mit 6 Blöcken Platz darüber, dann wächst sofort eine kleine Eiche.</p>
-<h3>Kuscheltiere verschenken</h3>
-<p>Shop-Menü → <b>Kuscheltiere verschenken</b>: Tier und Spieler wählen. Der Spieler muss online sein.</p>
+<h3>Kuscheltiere und Sprenkel-Werkzeuge verschenken</h3>
+<p>Shop-Menü → <b>Verschenken</b>: Kuscheltier, Sprenkel-Spitzhacke oder Sprenkel-Axt und dann den Spieler wählen. Der Spieler muss online sein.</p>
 <h3>Geschenke unter dem Weihnachtsbaum</h3>
 <p>Klick einen Weihnachtsbaum an, dann erscheinen Geschenke darunter. Noch ein Klick räumt sie weg. Sie sind nur Dekoration. Schleichen + Klick packt jeden Baum ein.</p>
 <h3>Abstimmung starten</h3>
@@ -441,9 +467,19 @@ Das Kostüm ziehst du automatisch an. Trägst du schon eine Rüstung, liegt es i
 <ol><li>Shop-Menü → <b>Gesundheitsamt</b>: Restaurant wählen, Speisekarte ansehen, bei Bedarf hinteleportieren.</li>
 <li><b>Schließen:</b> Grund und Dauer (30 Minuten bis 7 Tage) angeben. Alle Spieler sehen die Meldung, und das Restaurant kann so lange nichts verkaufen. Danach öffnet es von selbst, früher geht es mit <b>Wieder öffnen</b>.</li>
 <li><b>Absperrband holen</b> und vor den Eingang stellen. Nur das Gesundheitsamt und Operatoren können es aufstellen und entfernen.</li></ol>
-<p>Operatoren finden das Menü unter Shop → Kaufen → Lokale → <b>Gesundheitsamt</b>.</p>
+<p>Operatoren finden das Menü unter Shop → Lokale → <b>Gesundheitsamt</b>.</p>
 
-<footer>Geldsystem für Amtsträger{f" · {SERVER}" if SERVER else ""} · Stand Dezember 2026</footer>
+<h2><span class="nr">8</span>{PRAESIDENT}</h2>
+<p>Du darfst alles, was der Bürgermeister darf (Kapitel 1). Dazu kommt <span class="cmd">/praesident</span> oder Shop-Menü → <b>Regierung</b>:</p>
+<ul>
+  <li><b>Aus der Staatskasse auszahlen:</b> Spieler, Betrag und Grund angeben. Jede Auszahlung wird den Operatoren gemeldet.</li>
+  <li><b>Steuer festlegen:</b> 0 bis {fmt(STEUER_MAX)} pro Minecraft-Tag.</li>
+  <li><b>Bank das Leihen verbieten</b> oder wieder erlauben.</li>
+  <li><b>Frist und Zinsen für die Bank:</b> Zinsen von 0 bis {BK["staatZinsMax"]} % gelten für neu geliehenes Geld. Die Frist (am Anfang {BK["staatFrist"]} Minecraft-Tage) kannst du auch für die jetzigen Schulden setzen. Danach wird von selbst abgebucht, notfalls in Teilen.</li>
+</ul>
+<p>Du trägst <b>Anzug, Krawatte und graue Haare</b>. Hast du schon eine Rüstung an, liegt alles im Inventar.</p>
+
+<footer>Geldsystem für Amtsträger{f" · {SERVER}" if SERVER else ""} · Stand Januar 2027</footer>
 </body></html>
 """
 

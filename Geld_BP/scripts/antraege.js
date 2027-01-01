@@ -1,4 +1,4 @@
-// Anträge: Spieler beantragen im Kaufmenü z. B. einen Geldautomaten für ihre Basis.
+// Anträge: Spieler beantragen im Shop (Beantragen und Anklage) z. B. einen Geldautomaten für ihre Basis.
 // Admins, Bürgermeister, Bankdirektor und Bankbeauftragte setzen den Status mit /antraege.
 // Wird ein Automaten-Antrag „bearbeitet“, bekommt der Spieler einen Geldautomaten
 // und darf genau einen selbst aufstellen.
@@ -14,6 +14,7 @@ import { BANK } from "./config.js";
 import { NAMEN } from "./namen.js";
 import { fehler, zeige, ladeJson, speichereJson, onlineSpieler, gibItems, geldGesperrt } from "./konto.js";
 import { melde as meldeBank, hinweis, istBankler, kreditAntraege, kreditAntragEntscheiden } from "./bank.js";
+import { besuchBeenden, besuchErlauben, besuchStarten, besuchVon, gefangene } from "./gefaengnis.js";
 import { istBuergermeister } from "./berufe.js";
 
 const K_ANTRAEGE = `${NAMEN.speicher}:antraege`;
@@ -28,6 +29,7 @@ const melde = (text) => meldeBank(text, true);
 const ARTEN = [
   { key: "automat", name: "Geldautomat für meine Basis" },
   { key: "sonstiges", name: "Sonstiges" },
+  { key: "besuch", name: "Gefängnisbesuch" },
 ];
 const artName = (key) => ARTEN.find((a) => a.key === key)?.name ?? key;
 
@@ -56,21 +58,24 @@ const heute = () => world.getDay();
 
 // ---------- Spieler ----------
 
-/** Menü „Beantragen“ (aus dem Kaufmenü). */
+/** Menü „Beantragen“ (aus dem Shop). */
 export async function beantragenMenue(p, zurueck) {
   if (geldGesperrt(p)) return;
   const meine = laden().liste.filter((a) => a.id === p.id);
   const zeilen = meine.length
     ? meine.slice(-8).map((a) => `§f#${a.nr} ${artName(a.art)}: ${STATUS[a.status]}${a.notiz ? `§7 – „${a.notiz}“` : ""}`)
     : ["§7Du hast noch nichts beantragt."];
+  const besuch = besuchVon(p);
   const f = new ActionFormData()
     .title("§9Beantragen")
     .body(["Anträge gehen an Admins, Bürgermeister und Bank.", "", "§6Deine Anträge:", ...zeilen].join("\n"))
-    .button("§2Neuer Antrag")
-    .button("§7« Zurück");
+    .button("§2Neuer Antrag");
+  if (besuch) f.button(besuch.laeuft ? "§6Gefängnisbesuch beenden" : `§6Gefängnisbesuch antreten\n§8bei ${besuch.name}`);
+  f.button("§7« Zurück");
   const r = await zeige(f, p);
   if (!r || r.canceled) return;
   if (r.selection === 0) return neuerAntrag(p);
+  if (besuch && r.selection === 1) return besuch.laeuft ? besuchBeenden(p) : besuchStarten(p);
   return zurueck?.(p);
 }
 
@@ -86,7 +91,7 @@ async function neuerAntrag(p) {
       ARTEN.map((a) => a.name),
       { defaultValueIndex: 0 }
     )
-    .textField("Beschreibung (z. B. wo deine Basis ist)", "z. B. Basis bei x 120, z -340", { defaultValue: "" })
+    .textField("Beschreibung (z. B. wo deine Basis ist, beim Gefängnisbesuch der Grund)", "z. B. Basis bei x 120, z -340", { defaultValue: "" })
     .submitButton("Absenden");
   const r = await zeige(f, p);
   if (!r || r.canceled) return;
@@ -97,12 +102,27 @@ async function neuerAntrag(p) {
     const l = p.location;
     text = `Standort beim Antrag: x ${Math.floor(l.x)}, y ${Math.floor(l.y)}, z ${Math.floor(l.z)} (${p.dimension.id.replace("minecraft:", "")})`;
   }
+  let ziel;
+  if (art === "besuch") {
+    ziel = await besuchWen(p);
+    if (!ziel) return;
+    text = `${ziel.name}${text ? `: ${text}` : ""}`;
+  }
   const neu = laden();
   neu.n += 1;
-  neu.liste.push({ nr: neu.n, id: p.id, name: p.name, art, text, status: "offen", am: heute() });
+  neu.liste.push({ nr: neu.n, id: p.id, name: p.name, art, ziel, text, status: "offen", am: heute() });
   speichern(neu);
   p.sendMessage(`${B} §aAntrag #${neu.n} gestellt:§f ${artName(art)}. Du bekommst Bescheid, sobald er bearbeitet ist.`);
   melde(`Neuer Antrag #${neu.n} von ${p.name}: ${artName(art)}${text ? ` – „${text}“` : ""}. §6/antraege`);
+}
+
+async function besuchWen(p) {
+  const liste = gefangene().filter((x) => x.id !== p.id);
+  if (liste.length === 0) return void fehler(p, "Gerade sitzt niemand im Gefängnis.");
+  const f = new ActionFormData().title("Gefängnisbesuch").body("Wen möchtest du besuchen?");
+  for (const x of liste) f.button(x.name);
+  const r = await zeige(f, p);
+  return r && !r.canceled && r.selection !== undefined ? liste[r.selection] : undefined;
 }
 
 // ---------- Admins und Bankbeauftragte ----------
@@ -143,6 +163,7 @@ async function antragBearbeiten(p, nr, zurueck) {
         `§fArt: ${artName(a.art)}`,
         `§fStatus: ${STATUS[a.status]}${a.von ? `§7 (zuletzt ${a.von})` : ""}`,
         a.text ? `§f„${a.text}“` : "",
+        a.art === "besuch" ? "\n§7„Bearbeitet“ erlaubt den Besuch. Der Spieler tritt ihn selbst an." : "",
         a.art === "automat" ? "\n§7„Bearbeitet“ gibt dem Spieler einen Geldautomaten, den er selbst aufstellen darf." : "",
       ].join("\n")
     );
@@ -176,6 +197,10 @@ function setzeStatus(p, nr, neuStatus, notiz, zurueck) {
   hinweis(x.id, `Dein Antrag #${x.nr} (${artName(x.art)}) ist jetzt: ${STATUS[neuStatus]}§f.${zusatz}`);
   melde(`${p.name} hat Antrag #${x.nr} von ${x.name} auf „${STATUS[neuStatus]}§f“ gesetzt.`);
   if (neuStatus === "bearbeitet" && x.art === "automat") automatFreigeben(x.id);
+  if (neuStatus === "bearbeitet" && x.art === "besuch") {
+    besuchErlauben(x.id, x.ziel);
+    hinweis(x.id, `§aDu darfst ${x.ziel.name} besuchen. §fLos geht es unter Shop → Beantragen und Anklage → Beantragen.`);
+  }
   return antraegeVerwaltung(p, zurueck);
 }
 

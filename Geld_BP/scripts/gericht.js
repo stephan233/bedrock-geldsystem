@@ -19,7 +19,7 @@ import {
 import { geldEinziehen, hinweis, pfaendeItems } from "./bank.js";
 import { kasse, setzeKasse } from "./steuern.js";
 import { istRichter } from "./berufe.js";
-import { einsperren, gefaengnisBereit } from "./gefaengnis.js";
+import { einsperren, gefaengnisBereit, dauer, TAG_MINUTEN } from "./gefaengnis.js";
 import { sperren, verbannen } from "./strafen.js";
 
 const K_FAELLE = "geld:gericht";
@@ -289,7 +289,7 @@ async function urteilMenue(p, nr) {
   const m = new ModalFormData().title("§5Urteil").textField("Begründung (freiwillig)", "", { defaultValue: "" });
   if (art === "strafe") {
     m.textField("Geldstrafe in $ (leer = keine)", "z. B. 5000", { defaultValue: "" })
-      .textField(`Gefängnis in Minuten, 1–${GERICHT.maxHaft} (leer = keins)${gefaengnisBereit() ? "" : "\n§cGeht noch nicht: Ein Operator muss erst /gefaengnis festlegen."}`, "z. B. 10", { defaultValue: "" })
+      .textField(`Gefängnis in Minecraft-Tagen, 1–${GERICHT.maxHaft} (leer = keins)\n§7Ein Tag = ${TAG_MINUTEN} Minuten echte Zeit, 72 Tage = 1 echter Tag. Läuft auch offline.§r${gefaengnisBereit() ? "" : "\n§cGeht noch nicht: Ein Operator muss erst /gefaengnis festlegen."}`, "z. B. 10", { defaultValue: "" })
       .textField(`Sperre in Minuten, 1–${GERICHT.maxSperre} (leer = keine)\n§7Kein Teleportieren, kein Geldsystem`, "z. B. 30", { defaultValue: "" })
       .textField(`Exil in Minuten, 1–${GERICHT.maxExil} (leer = keins)\n§7Weit weg von zu Hause, dazu die Sperre`, "z. B. 30", { defaultValue: "" })
       .toggle("Besitz pfänden (wertvolle Items im Inventar)", { defaultValue: false })
@@ -303,7 +303,7 @@ async function urteilMenue(p, nr) {
   if (art === "strafe") {
     const zahl = (v) => (String(v ?? "").trim() === "" ? 0 : Number(String(v).replace(/[.\s$]/g, "")));
     urteil.geld = zahl(w[1]);
-    urteil.haft = zahl(w[2]);
+    urteil.tage = zahl(w[2]);
     urteil.sperre = zahl(w[3]);
     urteil.exil = zahl(w[4]);
     urteil.pfand = w[5] === true;
@@ -313,12 +313,21 @@ async function urteilMenue(p, nr) {
       return urteilMenue(p, nr);
     };
     if (!(Number.isInteger(urteil.geld) && urteil.geld >= 0 && urteil.geld <= 2000000000)) return nochmal("Die Geldstrafe muss eine ganze Zahl sein.");
-    if (!(Number.isInteger(urteil.haft) && urteil.haft >= 0 && urteil.haft <= GERICHT.maxHaft)) return nochmal(`Gefängnis: 1 bis ${GERICHT.maxHaft} Minuten.`);
-    if (urteil.haft > 0 && !gefaengnisBereit()) return nochmal("Es gibt noch kein Gefängnis. Ein Operator legt es mit /gefaengnis fest.");
+    if (!(Number.isInteger(urteil.tage) && urteil.tage >= 0 && urteil.tage <= GERICHT.maxHaft)) return nochmal(`Gefängnis: 1 bis ${GERICHT.maxHaft} Minecraft-Tage.`);
+    if (urteil.tage > 0 && !gefaengnisBereit()) return nochmal("Es gibt noch kein Gefängnis. Ein Operator legt es mit /gefaengnis fest.");
     if (!(Number.isInteger(urteil.sperre) && urteil.sperre >= 0 && urteil.sperre <= GERICHT.maxSperre)) return nochmal(`Sperre: 1 bis ${GERICHT.maxSperre} Minuten.`);
     if (!(Number.isInteger(urteil.exil) && urteil.exil >= 0 && urteil.exil <= GERICHT.maxExil)) return nochmal(`Exil: 1 bis ${GERICHT.maxExil} Minuten.`);
-    if (urteil.haft > 0 && urteil.exil > 0) return nochmal("Gefängnis und Exil gehen nicht zusammen.");
-    if (!urteil.geld && !urteil.haft && !urteil.sperre && !urteil.exil && !urteil.pfand && !urteil.eigene) return nochmal("Wähle mindestens eine Strafe.");
+    if (urteil.tage > 0 && urteil.exil > 0) return nochmal("Gefängnis und Exil gehen nicht zusammen.");
+    if (!urteil.geld && !urteil.tage && !urteil.sperre && !urteil.exil && !urteil.pfand && !urteil.eigene) return nochmal("Wähle mindestens eine Strafe.");
+    if (urteil.tage > 0) {
+      const q = new ActionFormData()
+        .title("§5Gefängnis: so lange?")
+        .body(`§e${hafttext(urteil)}§r\n\nDie Zeit läuft auch, wenn der Spieler offline ist. Operatoren können ihn jederzeit freilassen.`)
+        .button("§2Ja, dem Operator vorlegen")
+        .button("Ändern");
+      const rq = await zeige(q, p);
+      if (!rq || rq.canceled || rq.selection !== 0) return urteilMenue(p, nr);
+    }
   }
   if (!aendere(nr, ["laeuft"], (y) => { y.status = "vorschlag"; y.urteil = urteil; })) return fehler(p, "Dieser Fall wurde inzwischen anders bearbeitet.");
   return vorlegen(p, nr);
@@ -332,6 +341,10 @@ function vorlegen(p, nr) {
   return zustimmen(op, nr);
 }
 
+/** Haft mit echter Zeit. Urteile von vor 2.3.0 haben `haft` in Minuten. */
+const haftMinuten = (u) => (u.tage ? u.tage * TAG_MINUTEN : (u.haft ?? 0));
+const hafttext = (u) => `${u.tage ? `${String(u.tage).replace(/\B(?=(\d{3})+$)/g, ".")} Minecraft-Tage = ` : ""}${dauer(haftMinuten(u))} echte Zeit`;
+
 function urteilText(u) {
   const zeilen = [];
   if (u.art === "freispruch") zeilen.push(`§2Recht für den Angeklagten§f – ${fmt(GERICHT.entschaedigung)} Entschädigung vom Ankläger`);
@@ -339,7 +352,7 @@ function urteilText(u) {
   if (u.art === "strafe") {
     zeilen.push("§cRecht für den Ankläger§f – Strafe:");
     if (u.geld) zeilen.push(`§f- Geldstrafe: ${fmt(u.geld)}`);
-    if (u.haft) zeilen.push(`§f- Gefängnis: ${u.haft} Minuten`);
+    if (haftMinuten(u)) zeilen.push(`§f- Gefängnis: ${hafttext(u)}`);
     if (u.sperre) zeilen.push(`§f- Sperre: ${u.sperre} Minuten ohne Teleportieren und Geldsystem`);
     if (u.exil) zeilen.push(`§f- Exil: ${u.exil} Minuten`);
     if (u.pfand) zeilen.push("§f- Pfändung der wertvollen Items");
@@ -403,9 +416,9 @@ function vollstrecken(f, op) {
         }
       }
       if (u.eigene) hinweis(a.id, `§cFall #${f.nr}: ${u.eigene}`, G);
-      if (u.haft) {
-        hinweis(a.id, `§cFall #${f.nr}: ${u.haft} Minuten Gefängnis. Die Zeit läuft nur, während du online bist.`, G);
-        einsperren(a.id, a.name, u.haft);
+      if (haftMinuten(u)) {
+        hinweis(a.id, `§cFall #${f.nr}: Gefängnis, ${hafttext(u)}. Die Zeit läuft auch, während du offline bist.`, G);
+        einsperren(a.id, a.name, haftMinuten(u));
       }
       if (u.sperre) {
         hinweis(a.id, `§cFall #${f.nr}: ${u.sperre} Minuten Sperre für Teleportieren und Geldsystem. Die Zeit läuft nur, während du online bist.`, G);

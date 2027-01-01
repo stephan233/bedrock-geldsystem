@@ -1,14 +1,15 @@
 // Sorgt dafür, dass jeder Spieler immer genau einen Geldbeutel hat und die Ämter ihre Kleidung:
 // Bürgermeister den Zylinder, Richter Perücke und Hammer, Bankdirektor Schnurrbart und Kreditkarte.
-// Der Weihnachtsmann trägt ein ganzes Kostüm.
-// Der Winterdienst (gekaufter Beruf) bekommt die Wintermütze, der Fischer den Fischerhut,
+// Der Weihnachtsmann trägt ein ganzes Kostüm, der Präsident Anzug und graue Haare.
+// Der Winterdienst (gekaufter Beruf) bekommt die Wintermütze, der Minengräber den Grubenhelm, der Fischer den Fischerhut,
 // der Restaurantbetreiber Kochmütze und Kochlöffel, der Makler Hemd und Krawatte. Wer Amt oder Beruf verliert, verliert auch die Kleidung.
 // Ist das Inventar voll, wird gewartet, bis ein Platz frei ist – nichts fällt auf den Boden.
 
 import { world, system, EquipmentSlot, ItemLockMode, ItemStack, Player } from "@minecraft/server";
 import { inventar } from "./konto.js";
-import { gewerbeVon, istBankdirektor, istBuergermeister, istRichter, istWeihnachtsmann, zeigeRang } from "./berufe.js";
+import { gewerbeVon, istBankdirektor, istBuergermeister, istPraesident, istRichter, istWeihnachtsmann, zeigeRang } from "./berufe.js";
 
+import { HANDSCHELLEN, istGefangen } from "./gefaengnis.js";
 import { KOCHLOEFFEL } from "./restaurant.js";
 
 export const SHOP_ITEM = "geld:shop";
@@ -20,6 +21,12 @@ const MUETZE = "geld:wintermuetze";
 const KOCHMUETZE = "geld:kochmuetze";
 const FISCHERHUT = "geld:fischerhut";
 const HEMD = "geld:maklerhemd";
+const GRUBENHELM = "geld:grubenhelm";
+const ANZUG = [
+  ["geld:graue_haare", EquipmentSlot.Head],
+  ["geld:anzug", EquipmentSlot.Chest],
+  ["geld:anzughose", EquipmentSlot.Legs],
+];
 const KOSTUEM = [
   ["geld:weihnachtsmuetze", EquipmentSlot.Head],
   ["geld:weihnachtsjacke", EquipmentSlot.Chest],
@@ -112,17 +119,28 @@ function initHammer() {
 export function pruefeAusstattung(p) {
   if (!p.isValid) return;
   pruefeGeldbeutel(p);
-  pruefeKleidung(p, ZYLINDER, istBuergermeister(p));
-  pruefeKleidung(p, PERUECKE, istRichter(p));
-  pruefeKleidung(p, SCHNURRBART, istBankdirektor(p));
-  pruefeKleidung(p, MUETZE, gewerbeVon(p) === "winterdienst");
-  pruefeKleidung(p, KOCHMUETZE, gewerbeVon(p) === "restaurant");
-  pruefeKleidung(p, FISCHERHUT, gewerbeVon(p) === "fischer");
-  pruefeKleidung(p, HEMD, gewerbeVon(p) === "makler", EquipmentSlot.Chest);
-  for (const [typeId, slot] of KOSTUEM) pruefeKleidung(p, String(typeId), istWeihnachtsmann(p), /** @type {EquipmentSlot} */ (slot));
+  const beruf = gewerbeVon(p);
+  const praesident = istPraesident(p);
+  /** @type {[string, boolean, EquipmentSlot?][]} */
+  const kleidung = [
+    [ZYLINDER, istBuergermeister(p) && !praesident],
+    [PERUECKE, istRichter(p)],
+    [SCHNURRBART, istBankdirektor(p)],
+    [MUETZE, beruf === "winterdienst"],
+    [GRUBENHELM, beruf === "minengraeber"],
+    [KOCHMUETZE, beruf === "restaurant"],
+    [FISCHERHUT, beruf === "fischer"],
+    [HEMD, beruf === "makler", EquipmentSlot.Chest],
+    ...ANZUG.map(([typeId, slot]) => /** @type {any} */ ([typeId, praesident, slot])),
+    ...KOSTUEM.map(([typeId, slot]) => /** @type {any} */ ([typeId, istWeihnachtsmann(p), slot])),
+  ];
+  if (!istGefangen(p)) kleidung.push([HANDSCHELLEN, false, EquipmentSlot.Chest]); // Reste wegräumen
+  // Erst ausziehen, was nicht mehr passt, dann ist der Platz für das Neue frei
+  kleidung.sort((a, b) => Number(a[1]) - Number(b[1]));
+  for (const [typeId, darf, slot] of kleidung) pruefeKleidung(p, typeId, darf, slot);
   pruefeWerkzeug(p, HAMMER, istRichter(p));
   pruefeWerkzeug(p, KREDITKARTE, istBankdirektor(p));
-  pruefeWerkzeug(p, KOCHLOEFFEL, gewerbeVon(p) === "restaurant");
+  pruefeWerkzeug(p, KOCHLOEFFEL, beruf === "restaurant");
   zeigeRang(p);
 }
 

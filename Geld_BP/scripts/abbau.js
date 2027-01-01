@@ -44,7 +44,15 @@ function merke(block) {
   if (!alt.includes(zeichen)) world.setDynamicProperty(key, alt + zeichen);
 }
 
-/** true, wenn der Block von einem Spieler gesetzt war (und vergisst ihn). */
+export const istStamm = (typeId) => art(typeId) === "stamm";
+
+/** true, wenn der Block von einem Spieler gesetzt war. */
+export function istGesetzt(block) {
+  const { key, zeichen } = stelle(block);
+  return String(world.getDynamicProperty(key) ?? "").includes(zeichen);
+}
+
+/** Wie istGesetzt, vergisst den Block aber. */
 function warGesetzt(block) {
   const { key, zeichen } = stelle(block);
   const alt = world.getDynamicProperty(key);
@@ -53,18 +61,27 @@ function warGesetzt(block) {
   return true;
 }
 
+/** Was der Beruf für diesen abgebauten Block bringt. Der Aufrufer bucht mit zahleBonus. */
+export function abbauBonus(p, block, typeId) {
+  const a = art(typeId);
+  if (!a || warGesetzt(block)) return 0;
+  const bonus = GEWERBE[gewerbeVon(p)]?.[a];
+  if (!bonus || p.getGameMode() === "Creative" || p.hasTag(TAG_SPERRE_GELD)) return 0;
+  if (typeId === "minecraft:snow_layer" && vomGolem(block)) return 0;
+  return bonus;
+}
+
+export function zahleBonus(p, bonus) {
+  if (!bonus) return;
+  buchen(p, bonus);
+  p.onScreenDisplay.setActionBar(`§a+${fmt(bonus)} §7${GEWERBE[gewerbeVon(p)].name}`);
+}
+
 export function initAbbau() {
   world.afterEvents.playerPlaceBlock.subscribe(({ block }) => {
     if (art(block.typeId)) merke(block);
   });
   world.afterEvents.playerBreakBlock.subscribe(({ player: p, block, brokenBlockPermutation }) => {
-    const a = art(brokenBlockPermutation.type.id);
-    if (!a || warGesetzt(block)) return;
-    const g = GEWERBE[gewerbeVon(p)];
-    const bonus = g?.[a];
-    if (!bonus || p.getGameMode() === "Creative" || p.hasTag(TAG_SPERRE_GELD)) return;
-    if (brokenBlockPermutation.type.id === "minecraft:snow_layer" && vomGolem(block)) return;
-    buchen(p, bonus);
-    p.onScreenDisplay.setActionBar(`§a+${fmt(bonus)} §7${g.name}`);
+    zahleBonus(p, abbauBonus(p, block, brokenBlockPermutation.type.id));
   });
 }

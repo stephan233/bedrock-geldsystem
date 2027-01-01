@@ -175,6 +175,42 @@
     },
     "geld_tierbox": {
       "textures": "textures/items/geld_tierbox"
+    },
+    "geld_spitzhacke": {
+      "textures": "textures/items/geld_spitzhacke"
+    },
+    "geld_axt": {
+      "textures": "textures/items/geld_axt"
+    },
+    "geld_ei_100": {
+      "textures": "textures/items/geld_ei_100"
+    },
+    "geld_ei_200": {
+      "textures": "textures/items/geld_ei_200"
+    },
+    "geld_ei_300": {
+      "textures": "textures/items/geld_ei_300"
+    },
+    "geld_ei_400": {
+      "textures": "textures/items/geld_ei_400"
+    },
+    "geld_ei_500": {
+      "textures": "textures/items/geld_ei_500"
+    },
+    "geld_anzug": {
+      "textures": "textures/items/geld_anzug"
+    },
+    "geld_anzughose": {
+      "textures": "textures/items/geld_anzughose"
+    },
+    "geld_graue_haare": {
+      "textures": "textures/items/geld_graue_haare"
+    },
+    "geld_grubenhelm": {
+      "textures": "textures/items/geld_grubenhelm"
+    },
+    "geld_handschellen": {
+      "textures": "textures/items/geld_handschellen"
     }
   }
 }

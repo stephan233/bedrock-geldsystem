@@ -5,6 +5,8 @@ import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 import { MODULE, SHOP, verkaufspreis } from "./config.js";
 import { beantragenMenue } from "./antraege.js";
 import { anklageErheben } from "./gericht.js";
+import { darfRegieren, regierungMenue } from "./praesident.js";
+import { NAMEN } from "./namen.js";
 import { aemterMenue, berufKaufen, istGesundheitsamt, istWeihnachtsmann } from "./berufe.js";
 import { essenMenue } from "./essen.js";
 import { geschenkMenue } from "./weihnachten.js";
@@ -45,15 +47,19 @@ export async function oeffneShop(p) {
   knopf("§2Kaufen", () => kaufMenue(p));
   knopf("§6Verkaufen", () => verkaufMenue(p));
   knopf("§4Essen bestellen", () => essenMenue(p, oeffneShop));
+  if (MODULE.bereiche || MODULE.makler) knopf("§6Grundstücke und Makler\n§8Gebiet sichern, Angebote ansehen", () => grundstueckMenue(p));
+  if (MODULE.restaurant && gibtLokale(p)) knopf("§6Lokale\n§8Restaurants, Speisekarten, Teleport", () => lokaleMenue(p, oeffneShop));
+  knopf("§9Beantragen und Anklage", () => antragMenue(p));
   if (istWeihnachtsmann(p)) knopf("§cGeschenk verschicken\n§8Ho ho ho!", () => geschenkMenue(p, kategorien, oeffneShop));
   if (hatEingang(p)) knopf(`§5Klagen und Beantragungen\n§8${anzahlEingang(p)} offen`, () => eingangMenue(p, oeffneShop));
   if (MODULE.clans) knopf("§3Clans", () => clanMenue(p, oeffneShop));
   if (MODULE.zeitung) knopf("§5Zeitung", () => zeitungMenue(p, oeffneShop));
   if (MODULE.restaurant && hatRestaurant(p)) knopf("§6Mein Restaurant", () => restaurantMenue(p, oeffneShop));
+  if (darfRegieren(p)) knopf("§bRegierung\n§8Staatskasse, Steuer, Bankkredit", () => regierungMenue(p, oeffneShop));
   if (istGesundheitsamt(p)) knopf("§cGesundheitsamt", () => amtMenue(p, oeffneShop));
-  if (istOperator(p)) knopf("§6Ämter vergeben\n§8Bankdirektor, Richter, Bürgermeister, Weihnachtsmann, Journalist, Gesundheitsamt", () => aemterMenue(p, oeffneShop));
+  if (istOperator(p)) knopf(`§6Ämter vergeben\n§8Bankdirektor, Richter, Bürgermeister, ${NAMEN.praesident}, Weihnachtsmann, Journalist, Gesundheitsamt`, () => aemterMenue(p, oeffneShop));
   if (istOperator(p)) knopf("§3Spieler-Zugriff\n§8Konten, Inventar, Endertruhe", () => zugriffMenue(p, oeffneShop));
-  if (istOperator(p)) knopf("§6Kuscheltiere verschenken", () => verschenkeKuscheltier(p, oeffneShop));
+  if (istOperator(p)) knopf("§6Verschenken\n§8Kuscheltiere, Sprenkel-Werkzeuge", () => verschenkeKuscheltier(p, oeffneShop));
   if (istOperator(p)) knopf("§3Abstimmungen", () => abstimmungMenue(p));
   else if (darfAbstimmen(p)) knopf("§3Jetzt abstimmen", () => abstimmungMenue(p));
   const r = await zeige(f, p);
@@ -61,16 +67,32 @@ export async function oeffneShop(p) {
   return knoepfe[r.selection]?.();
 }
 
+async function untermenue(p, titel, eintraege) {
+  const f = new ActionFormData().title(titel).body("Was möchtest du tun?");
+  for (const [text] of eintraege) f.button(text);
+  f.button("§7« Zurück");
+  const r = await zeige(f, p);
+  if (!r || r.canceled || r.selection === undefined) return;
+  return (eintraege[r.selection]?.[1] ?? (() => oeffneShop(p)))();
+}
+
+const grundstueckMenue = (p) =>
+  untermenue(p, "Grundstücke und Makler", [
+    ...(MODULE.bereiche ? [["§6Bereiche und Grundstücke\n§8Gebiet sichern, Grundstücke kaufen", () => bereichMenue(p, grundstueckMenue)]] : []),
+    ...(MODULE.makler ? [["§3Makler\n§8Angebote ansehen, verkaufen lassen", () => maklerMenue(p, grundstueckMenue)]] : []),
+  ]);
+
+const antragMenue = (p) =>
+  untermenue(p, "Beantragen und Anklage", [
+    ["§9Beantragen\n§8Geldautomat, Gefängnisbesuch, Sonstiges", () => beantragenMenue(p, antragMenue)],
+    ["§cAnklage\n§8Einen Spieler vor Gericht bringen", () => anklageErheben(p)],
+  ]);
+
 async function kaufMenue(p) {
   const f = new ActionFormData().title("Kaufen").body(`Kontostand: §a${fmt(stand(p))}`);
   const extras = [
     ["§2Berufe\n§8Holzfäller, Minengräber, Winterdienst, Fischer, Restaurant, Makler", () => berufKaufen(p, kaufMenue)],
     ...(gibtStrukturen() ? [["§3Strukturen\n§8Koordinaten von Dorf, Tempel, Endstadt …", () => strukturenMenue(p, kaufMenue)]] : []),
-    ...(MODULE.restaurant && gibtLokale(p) ? [["§6Lokale\n§8Restaurants, Speisekarten, Teleport", () => lokaleMenue(p, kaufMenue)]] : []),
-    ...(MODULE.bereiche ? [["§6Bereiche und Grundstücke\n§8Gebiet sichern, Grundstücke kaufen", () => bereichMenue(p, kaufMenue)]] : []),
-    ...(MODULE.makler ? [["§3Makler\n§8Angebote ansehen, verkaufen lassen", () => maklerMenue(p, kaufMenue)]] : []),
-    ["§9Beantragen\n§8z. B. Geldautomat für deine Basis", () => beantragenMenue(p, kaufMenue)],
-    ["§cAnklage\n§8Einen Spieler vor Gericht bringen", () => anklageErheben(p)],
     ["§7« Zurück", () => oeffneShop(p)],
   ];
   for (const k of kategorien) f.button(k.name);

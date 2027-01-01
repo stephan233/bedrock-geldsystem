@@ -7,6 +7,7 @@
 import { EntityTypes, ItemStack, Player, system, world } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 import { TIERHEIM } from "./config.js";
+import { fliege, HERZ } from "./partikel.js";
 import { darfBauen, davor, verboten } from "./bereiche.js";
 import { kasse, setzeKasse } from "./steuern.js";
 import { abbuchen, fehler, fmt, geldGesperrt, gibStack, inventar, istOperator, ladeJson, saubererText, speichereJson, stand, zeige } from "./konto.js";
@@ -80,6 +81,7 @@ async function kaufen(p, e, key, name) {
   const [art, artName] = k.arten[t.a];
   const eigener = saubererText(r.formValues[0], 24) || name;
   gibStack(p, tierbox(art, artName, eigener));
+  fliege(p, HERZ);
   p.sendMessage(`${B} §a${eigener} gehört jetzt zu dir! §fKlick mit der Transportbox auf den Boden${k.wasser ? " im Wasser" : ""}.`);
   return undefined;
 }

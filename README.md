@@ -20,9 +20,9 @@ Add-on (Behavior Pack + Resource Pack) mit Dollar-Konto, Shop, Truhen-Shops, Ban
 - **Weihnachten:** Der Weihnachtsmann verschenkt Items aus dem Shop. Das Paket läuft dem Beschenkten hinterher, bis er es anklickt, dann regnet es Konfetti. Dazu Weihnachtsbäume mit Kerzen und Stern, 3 oder 6 Blöcke hoch.
 - **Abstimmungen:** geheime Wahl mit bis zu 5 Antworten, von Operatoren gestartet.
 - **Anträge:** Spieler beantragen im Shop z. B. einen eigenen Geldautomaten, Admins, Bank und Bürgermeister entscheiden mit `/antraege`.
-- **Ämter:** Bankdirektor (mit Schnurrbart und Kreditkarte), Richter (mit Perücke und Hammer), Bürgermeister (mit Zylinder), Weihnachtsmann (mit Kostüm), Journalist und Gesundheitsamt.
-- **Kaufbare Berufe:** Holzfäller, Minengräber und Winterdienst (mit Wintermütze) bekommen beim Abbauen einen Bonus, der Fischer (mit Fischerhut) für jeden geangelten Fisch. Der Restaurantbetreiber führt ein eigenes Lokal, der Makler (mit Hemd und Krawatte) verkauft für andere. Der Rang steht farbig neben dem Namen über dem Kopf.
-- **Gericht:** Anklage im Shop, Termin, Verhandlung und Urteil, dem ein Operator zustimmen muss: Entschädigung, Verwarnung, Geldstrafe, Pfändung, Gefängnis, Sperre (kein Teleportieren, kein Geldsystem) oder Exil.
+- **Ämter:** Bankdirektor (mit Schnurrbart und Kreditkarte), Richter (mit Perücke und Hammer), Bürgermeister (mit Zylinder), Präsident (mit Anzug und grauen Haaren, für Staatskasse und Steuer), Weihnachtsmann (mit Kostüm), Journalist und Gesundheitsamt.
+- **Kaufbare Berufe:** Holzfäller, Minengräber (mit Grubenhelm) und Winterdienst (mit Wintermütze) bekommen beim Abbauen einen Bonus, der Fischer (mit Fischerhut) für jeden geangelten Fisch. Der Restaurantbetreiber führt ein eigenes Lokal, der Makler (mit Hemd und Krawatte) verkauft für andere. Der Rang steht farbig neben dem Namen über dem Kopf.
+- **Gericht:** Anklage im Shop, Termin, Verhandlung und Urteil, dem ein Operator zustimmen muss: Entschädigung, Verwarnung, Geldstrafe, Pfändung, Gefängnis (mit Handschellen, mehreren Zellen und Besuch), Sperre (kein Teleportieren, kein Geldsystem) oder Exil.
 - **Lichtschwert:** Das Netheritschwert sieht aus wie ein blaues Lichtschwert, die Klinge fährt beim In-die-Hand-Nehmen aus.
 - **Blaster:** Verzauberte Armbrüste sehen aus wie Blaster, mit Schnellladen verschießen sie rote Schüsse.
 - **Kuscheltiere:** Creeper, Schattenling, Hai, Wolf und Schwein, zum Hinstellen oder ins Bett legen. Es gibt sie nicht zu kaufen, Operatoren verschenken sie.
@@ -33,6 +33,9 @@ Add-on (Behavior Pack + Resource Pack) mit Dollar-Konto, Shop, Truhen-Shops, Ban
 - **Clans:** bis zu 3 gründen, Clanname neben dem Spielernamen, Clankonto, Clantruhe und Versammlungen mit Teleport.
 - **Zeitung:** Ein Journalist schreibt Ausgaben mit bis zu 10 Artikeln. Spieler kaufen sie online oder als eins von 20 gedruckten Exemplaren zum Hinlegen.
 - **Strukturen:** Koordinaten von Dörfern, Tempeln, Endstädten usw. kaufen, auf Wunsch mit einer Karte, die Richtung und Entfernung zeigt (braucht eine Liste für die eigene Welt, siehe unten).
+- **Überraschungseier:** Ein Händler verkauft Eier für 100 bis 500 $, von leer bis Hauptgewinn. Höchstens 10 in 5 Minecraft-Tagen.
+- **Sprenkel-Werkzeuge:** rosa Spitzhacke (3 × 3 Blöcke) und Axt (ganzer Baum), nur aus Eiern oder als Geschenk von Operatoren.
+- **Kleine Effekte:** Geldscheine fliegen beim Einnehmen und Bezahlen, Hungerkeulen beim Essen, Herzen beim Tierkauf.
 - **Werfer und Spender**, die aufeinander zeigen, können nur Operatoren bauen.
 - **Spieler-Zugriff für Operatoren:** Konten, Inventar und Endertruhe ansehen und ändern, mit Protokoll für alle Operatoren.
 - **Kurzanleitung als Buch** für neue Spieler, später mit `/geldbuch`.
@@ -54,11 +57,11 @@ das Verhaltenspaket **und** das Ressourcenpaket „Geldsystem“ aktivieren.
 1. `Geld_BP` nach `behavior_packs/Geldsystem/` und `Geld_RP` nach `resource_packs/Geldsystem/` kopieren.
 2. In `worlds/<Weltname>/world_behavior_packs.json` eintragen (vorhandene Einträge behalten):
    ```json
-   [ { "pack_id": "95f7436a-da1d-4132-aafd-8580ff76512a", "version": [2, 2, 0] } ]
+   [ { "pack_id": "95f7436a-da1d-4132-aafd-8580ff76512a", "version": [2, 3, 0] } ]
    ```
 3. In `worlds/<Weltname>/world_resource_packs.json` eintragen:
    ```json
-   [ { "pack_id": "cd474672-a59a-427a-a1fc-dbc31a3cb601", "version": [2, 2, 0] } ]
+   [ { "pack_id": "cd474672-a59a-427a-a1fc-dbc31a3cb601", "version": [2, 3, 0] } ]
    ```
 4. In `server.properties` am besten `texturepack-required=true` setzen, damit alle die Kontoanzeige und den Geldautomaten richtig sehen.
 5. Server neu starten.
@@ -105,10 +108,12 @@ zum Beispiel aus dem Befehl `/locate structure village`: `ORTE = { dorf: "344,-5
 | `/automat` | Geldautomat bekommen; schleichen + anklicken dreht ihn |
 | `/bankbeauftragter <spieler> <ja\|nein>` | Bankbeauftragte ernennen oder abberufen |
 | `/bankverwaltung` | Bank-Verwaltung und Anträge (auch für Bankdirektor und Bankbeauftragte) |
-| `/job <spieler> <beruf>` | Beruf vergeben: `Bankdirektor`, `Richter`, `Bürgermeister`, `Weihnachtsmann`, `Spieler` (oder im Shop-Menü: Ämter vergeben, auch für Offline-Spieler) |
-| `/gefaengnis` | Gefängnis am eigenen Standort festlegen, Gefangene freilassen, Exil und Sperren beenden |
+| `/job <spieler> <beruf>` | Beruf vergeben: `Bankdirektor`, `Richter`, `Bürgermeister`, `Präsident`, `Weihnachtsmann`, `Spieler` (oder im Shop-Menü: Ämter vergeben, auch für Offline-Spieler) |
+| `/gefaengnis` | Zellen am eigenen Standort festlegen, Gefangene freilassen oder verlegen, Exil und Sperren beenden |
 | `/sperre <spieler> <teleport\|geld\|alles>` | Spieler sperren, `/entsperre` hebt es auf |
 | `/tierheim` | Tierpfleger am eigenen Standort aufstellen |
+| `/gluecksstand` | Händler für Überraschungseier am eigenen Standort aufstellen |
+| `/praesident` | Staatskasse auszahlen, Steuer festlegen, Regeln für das Geld, das die Bank beim Staat leiht (auch für den Präsidenten) |
 | `/werbeplatz` | Orte für Werbetafeln festlegen |
 
 **Für Richter und Bürgermeister:**
@@ -127,7 +132,7 @@ Belegt ein anderes Pack denselben Kurznamen, geht immer die lange Form, z. B. `/
 ## Anpassen
 
 - **Preise, Startgeld, Zinsen, Kreditrahmen, Gerichtskosten:** [`Geld_BP/scripts/config.js`](Geld_BP/scripts/config.js)
-- **Teile abschalten:** `MODULE` in `config.js` schaltet Bereiche, Makler, Tierheim, Clans, Zeitung und Restaurants einzeln ab.
+- **Teile abschalten:** `MODULE` in `config.js` schaltet Bereiche, Makler, Tierheim, Clans, Zeitung, Restaurants und Überraschungseier einzeln ab.
 - **Verkaufspreise:** Items, die man aus anderen Shop-Items billiger herstellen kann, haben in `config.js` einen niedrigeren Verkaufspreis `vk`. Nach Preisänderungen prüfen, sonst lässt sich endlos Geld machen.
 - **Codes:** [`Geld_BP/scripts/codes.js`](Geld_BP/scripts/codes.js). Ab Werk ist keiner eingetragen. Eigene Codes nicht öffentlich hochladen.
 

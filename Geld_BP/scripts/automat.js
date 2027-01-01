@@ -60,7 +60,7 @@ export function initAutomat() {
     };
     const op = istOperator(p);
     if (!op && !darfAutomatAufstellen(p))
-      return zurueck("Geldautomaten stellen nur Operatoren auf. Du kannst einen beantragen: Shop → Kaufen → Beantragen.");
+      return zurueck("Geldautomaten stellen nur Operatoren auf. Du kannst einen beantragen: Shop → Beantragen und Anklage.");
     const oben = block.above();
     if (!oben || !oben.isAir) return zurueck("Der Geldautomat ist 2 Blöcke hoch – darüber muss Platz sein.");
     if (!op) automatAufgestellt(p);

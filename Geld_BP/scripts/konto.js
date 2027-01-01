@@ -9,8 +9,10 @@ import {
   CommandPermissionLevel,
   PlayerPermissionLevel,
   ItemStack,
+  Player,
 } from "@minecraft/server";
 import { FormCancelationReason } from "@minecraft/server-ui";
+import { fliege, SCHEIN_MINUS, SCHEIN_PLUS } from "./partikel.js";
 
 const OBJ_ID = "geld";
 const MAX_GELD = 2000000000; // Scoreboard-Grenze ~2,1 Mrd.
@@ -73,8 +75,14 @@ export function setze(wer, betrag) {
   obj.setScore(wer, begrenze(betrag));
 }
 
+/** Geldscheine fliegen weg: einfach bei Einnahmen, mit Minus bei Ausgaben. */
+function zeigeScheine(wer, delta) {
+  if (delta && wer instanceof Player) fliege(wer, delta > 0 ? SCHEIN_PLUS : SCHEIN_MINUS);
+}
+
 export function buchen(wer, delta) {
   setze(wer, stand(wer) + delta);
+  zeigeScheine(wer, delta);
   return stand(wer);
 }
 
@@ -83,6 +91,7 @@ export function abbuchen(wer, betrag) {
   const s = stand(wer);
   if (s < betrag) return false;
   setze(wer, s - betrag);
+  zeigeScheine(wer, -betrag);
   return true;
 }
 
@@ -144,6 +153,7 @@ export function abbuchenBis(r, betrag) {
   const s = stand(ziel);
   const b = Math.min(s, betrag);
   if (b > 0) setze(ziel, s - b);
+  zeigeScheine(ziel, -b);
   return b;
 }
 

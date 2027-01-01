@@ -1,9 +1,10 @@
-// Kuscheltiere kann man nicht kaufen, nur Operatoren verschenken sie (Shop → Kuscheltiere verschenken).
+// Kuscheltiere kann man nicht kaufen, nur Operatoren verschenken sie (Shop → Verschenken), ebenso die Sprenkel-Werkzeuge.
 // Es sind kleine Blöcke zum Hinstellen. Mit dem Kuscheltier ein Bett anklicken legt es aufs Kissen.
 
 import { BlockPermutation, ItemStack, system, world } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
 import { entferne, fehler, gibItems, inventar, istOperator, zeige } from "./konto.js";
+import { WERKZEUGE } from "./werkzeuge.js";
 import { EXTRA_FIGUREN, EXTRA_KUSCHELTIERE } from "./extras.js";
 import { darfBauen, verboten } from "./bereiche.js";
 import { richtungZu, VORNE } from "./automat.js";
@@ -50,11 +51,11 @@ function insBett(p, block) {
   if (p.getGameMode() !== "Creative") entferne(p, inHand.typeId, 1);
 }
 
-/** Nur Operatoren: ein Kuscheltier oder eine Figur an einen Spieler geben, der online ist. */
+/** Nur Operatoren: ein Kuscheltier, eine Figur oder ein Sprenkel-Werkzeug an einen Spieler geben, der online ist. */
 export async function verschenkeKuscheltier(p, zurueck) {
   if (!istOperator(p)) return fehler(p, "Nur für Operatoren.");
-  const liste = [...Object.entries(TIERE), ...Object.entries(EXTRA_FIGUREN).map(([id, x]) => [id, x.name])];
-  const f = new ActionFormData().title("Kuscheltiere verschenken").body("Welches? Im Shop gibt es sie nicht zu kaufen.");
+  const liste = [...Object.entries(TIERE), ...Object.entries(EXTRA_FIGUREN).map(([id, x]) => [id, x.name]), ...Object.entries(WERKZEUGE)];
+  const f = new ActionFormData().title("Verschenken").body("Was? Im Shop gibt es sie nicht zu kaufen.");
   for (const [id, name] of liste) f.button(name, `textures/items/${id.replace(":", "_")}`);
   f.button("§7« Zurück");
   const r = await zeige(f, p);
@@ -69,7 +70,7 @@ export async function verschenkeKuscheltier(p, zurueck) {
   const z = da[rg.selection];
   if (!z?.isValid) return fehler(p, "Der Spieler ist nicht mehr da.");
   gibItems(z, wahl[0], 1);
-  z.sendMessage(`§aDu hast ein Kuscheltier bekommen: §e${wahl[1]}§a!`);
+  z.sendMessage(`§aDu hast ein Geschenk bekommen: §e${wahl[1]}§a!`);
   if (z.id !== p.id) p.sendMessage(`§a${wahl[1]} an ${z.name} verschenkt.`);
 }
 

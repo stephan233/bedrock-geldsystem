@@ -5,6 +5,7 @@
 // Bereiche:  /claim  /makler   Operator: /werbeplatz  /tierheim
 // Gericht:   /gericht [eröffnen|beenden]   Operator: /job <spieler> <beruf>  /gefaengnis
 // Operator:  /automat  /bankbeauftragter <spieler> <ja|nein>  /sperre|/entsperre <spieler> <teleport|geld|alles>
+//            /gluecksstand   Präsident: /praesident
 //            Chat: /whisper <spieler> [text]  /werbung [text]  (/msg bringt Minecraft mit)
 //            /geben <spieler> <betrag>  /kristall <spieler> <anzahl>  /steuer <0-10000>  /auszahlen <spieler> <betrag>
 // Alle Befehle gehen auch mit Namensraum, z. B. /geld:pay.
@@ -17,7 +18,7 @@ import {
   CustomCommandParamType,
   CustomCommandStatus,
 } from "@minecraft/server";
-import { MODULE, START_GELD, KRISTALL_WERT, STEUER_MAX } from "./config.js";
+import { MODULE, START_GELD, KRISTALL_WERT } from "./config.js";
 import { CODES } from "./codes.js";
 import { NAMEN } from "./namen.js";
 import {
@@ -36,7 +37,6 @@ import {
   setze,
   ladeJson,
   speichereJson,
-  speichereZahl,
   geldGesperrt,
   zeige,
   TAG_SPERRE_GELD,
@@ -44,7 +44,7 @@ import {
 } from "./konto.js";
 import { pruefeSortiment, oeffneShop } from "./shop.js";
 import { initTruhen } from "./truhen.js";
-import { initSteuern, steuersatz, kasse, setzeKasse, K_STEUER } from "./steuern.js";
+import { initSteuern, steuersatz, kasse, setzeKasse, setzeSteuer } from "./steuern.js";
 import { swap } from "./handel.js";
 import { initHud, schalteHud } from "./hud.js";
 import { anBankZahlen, initBank, bankMenue, bankLogin, verwaltung, TAG_BEAUFTRAGT } from "./bank.js";
@@ -68,7 +68,7 @@ import { initZugriff, zugriffLogin } from "./zugriff.js";
 import { clanLogin, clanMenue } from "./clans.js";
 import { initZeitung, zeitungBenutzen, zeitungMenue, ZEITUNG_ITEM } from "./zeitung.js";
 import { initStrukturen } from "./strukturen.js";
-import { initRestaurant, KOCHLOEFFEL, lokaleMenue, restaurantMenue } from "./restaurant.js";
+import { initRestaurant, KOCHLOEFFEL, kochloeffelBenutzen, lokaleMenue, restaurantMenue } from "./restaurant.js";
 import { initStrafen, tagsUebernommen } from "./strafen.js";
 import { fluestern, werben, WOERTER } from "./chat.js";
 import { initPflanzer } from "./pflanzer.js";
@@ -76,6 +76,9 @@ import { bereichMenue, initBereiche } from "./bereiche.js";
 import { maklerMenue } from "./makler.js";
 import { initWerbetafeln, platzMenue } from "./werbetafel.js";
 import { initTierheim, tierheimAufstellen } from "./tierheim.js";
+import { regierungMenue } from "./praesident.js";
+import { initWerkzeuge } from "./werkzeuge.js";
+import { eiVon, initUeberraschung, oeffneEi, standAufstellen } from "./ueberraschung.js";
 import { karteBenutzen } from "./kreditkarte.js";
 import { selbsttest } from "./selbsttest.js";
 import { ActionFormData } from "@minecraft/server-ui";
@@ -134,20 +137,20 @@ function befehlHilfe(p) {
       "§fDollarmünze, Dollarschein, Geldbündel, Kristall, Geldbörse, Geldsack, Geldkoffer: benutzen = einlösen (schleichen = ganzer Stapel; am Geldautomaten alle auf einmal)",
       "§e/msg §foder §e/whisper <spieler> <text> §f– Nachricht nur für einen Spieler, §e/werbung <text> §f– Angebot an alle",
       "§e/clan §f– Clans: Clankonto, Clantruhe, Versammlung",
-      "§e/lokale §f– Restaurants, §e/restaurant §f– dein eigenes",
+      "§e/lokale §f– Restaurants, §e/restaurant §f– dein eigenes (Kochlöffel benutzen: hinteleportieren, schleichen + benutzen: Menü)",
       "§e/zeitung §f– Zeitungen kaufen und lesen",
       "§e/claim §f– dein Gebiet schützen, Grundstücke kaufen und verkaufen",
       "§e/makler §f– Angebote ansehen oder etwas verkaufen lassen",
       "§e/abstimmen §f– bei einer Abstimmung mitmachen",
       "§fBerufe: Shop → Kaufen → §2Berufe",
-      "§fAnträge (z. B. eigener Geldautomat): Shop → Kaufen → §9Beantragen",
-      "§fAnklage: Shop → Kaufen → §cAnklage§f. Deine Fälle: §e/gericht",
+      "§fAnträge (z. B. eigener Geldautomat): Shop → §9Beantragen und Anklage",
+      "§fAnklage: Shop → §9Beantragen und Anklage§f. Deine Fälle: §e/gericht",
       "§fTruhen-Shop: Schild an deine Truhe, §ePreis: 10§f draufschreiben",
       "§fAnkauf-Truhe: Rahmen mit Muster an die Truhe, aufs Schild §eAnkauf: 5",
       "§fGruppentruhe: Endertruhe §eschleichen + anklicken",
       "§e/geldbuch §f– das Buch mit der Kurzanleitung",
-      "§7Operatoren: /geben, /kristall, /steuer, /auszahlen, /automat, /bankbeauftragter, /job, /gefaengnis, /sperre, /entsperre, /werbeplatz, /tierheim",
-      "§7Richter: /gericht eröffnen, /gericht beenden · Bürgermeister: /antraege",
+      "§7Operatoren: /geben, /kristall, /steuer, /auszahlen, /automat, /bankbeauftragter, /job, /gefaengnis, /sperre, /entsperre, /werbeplatz, /tierheim, /gluecksstand, /praesident",
+      "§7Richter: /gericht eröffnen, /gericht beenden · Bürgermeister: /antraege · Präsident: /antraege, /praesident",
       `§7Admins und Bankbeauftragte: /${NAMEN.verwaltung}`,
     ].join("\n")
   );
@@ -239,13 +242,6 @@ function befehlKristall(p, ziele, anzahl) {
   p.sendMessage(`§7${anzahl} Kristall(e) an ${ziele.map((z) => z.name).join(", ")} vergeben.`);
 }
 
-function befehlSteuer(p, betrag) {
-  if (!(betrag >= 0 && betrag <= STEUER_MAX)) return fehler(p, `Steuer muss zwischen 0 und ${STEUER_MAX} $ liegen (0 = aus).`);
-  speichereZahl(K_STEUER, betrag);
-  const text = betrag === 0 ? "§eSteuern abgeschafft." : `§eNeue Steuer: ${fmt(betrag)} pro Minecraft-Tag an die Staatskasse.`;
-  for (const s of world.getAllPlayers()) s.sendMessage(text);
-}
-
 function befehlKasse(p) {
   const satz = steuersatz();
   p.sendMessage(`§6Staatskasse: §a${fmt(kasse())}§6 · Steuer: §f${satz > 0 ? fmt(satz) + " pro Tag" : "keine"}`);
@@ -298,7 +294,7 @@ function befehlSperre(p, ziele, was, sperren) {
 const OHNE_SPERRE = ["geldhilfe", "geldanzeige", "gericht", "antraege", "abstimmen", "whisper"];
 
 // Befehl → Teil in config.js (MODULE)
-const TEIL = { claim: "bereiche", makler: "makler", werbeplatz: "makler", tierheim: "tierheim", clan: "clans", zeitung: "zeitung", restaurant: "restaurant", lokale: "restaurant" };
+const TEIL = { claim: "bereiche", makler: "makler", werbeplatz: "makler", tierheim: "tierheim", gluecksstand: "ueberraschung", clan: "clans", zeitung: "zeitung", restaurant: "restaurant", lokale: "restaurant" };
 
 // Befehls-Callbacks laufen eingeschränkt → eigentliche Arbeit im nächsten Tick.
 function alsSpieler(aktion, gesperrtPruefen = false) {
@@ -362,13 +358,15 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
     [jeder, "makler", "Makler: Angebote ansehen, etwas verkaufen lassen", [], (p) => maklerMenue(p)],
     [op, "werbeplatz", "Operator: Orte für Werbetafeln festlegen", [], platzMenue],
     [op, "tierheim", "Operator: Tierpfleger hier aufstellen", [], tierheimAufstellen],
-    [op, "job", "Operator: Beruf vergeben (Bankdirektor, Richter, Bürgermeister, Weihnachtsmann, Journalist, Gesundheitsamt, Spieler)", [spieler, { name: "beruf", type: T.String }], setzeBeruf],
-    [op, "gefaengnis", "Operator: Gefängnis festlegen, Gefangene freilassen", [], gefaengnisMenue],
+    [op, "gluecksstand", "Operator: Verkäufer für Überraschungseier hier aufstellen", [], standAufstellen],
+    [jeder, "praesident", "Regierung: Staatskasse, Steuer, Kredit der Bank (Präsident und Operatoren)", [], (p) => regierungMenue(p)],
+    [op, "job", "Operator: Beruf vergeben (Bankdirektor, Richter, Bürgermeister, Präsident, Weihnachtsmann, Journalist, Gesundheitsamt, Spieler)", [spieler, { name: "beruf", type: T.String }], setzeBeruf],
+    [op, "gefaengnis", "Operator: Zellen festlegen, Gefangene freilassen oder verlegen", [], gefaengnisMenue],
     [op, "sperre", "Operator: Spieler sperren (teleport, geld oder alles)", [spieler, { name: "was", type: T.String }], (p, z, was) => befehlSperre(p, z, was, true)],
     [op, "entsperre", "Operator: Sperre aufheben (teleport, geld oder alles)", [spieler, { name: "was", type: T.String }], (p, z, was) => befehlSperre(p, z, was, false)],
     [op, "geben", "Operator: Geld geben (negativ = abziehen)", [spieler, betrag], befehlGeben],
     [op, "kristall", "Operator: Kristall-Gutscheine vergeben", [spieler, { name: "anzahl", type: T.Integer }], befehlKristall],
-    [op, "steuer", "Operator: Steuer pro Minecraft-Tag festlegen (0-10000, 0 = aus)", [betrag], befehlSteuer],
+    [op, "steuer", "Operator: Steuer pro Minecraft-Tag festlegen (0-10000, 0 = aus)", [betrag], setzeSteuer],
     [op, "auszahlen", "Operator: Geld aus der Staatskasse auszahlen", [spieler, betrag], befehlAuszahlen],
   ];
 
@@ -415,6 +413,7 @@ system.run(() => {
   initAutomat();
   initGefaengnis();
   initAbstimmung();
+  initWerkzeuge(); // vor initAbbau
   initAbbau();
   initAusstattung();
   initGruppentruhe();
@@ -432,6 +431,7 @@ system.run(() => {
   initPflanzer();
   if (MODULE.makler) initWerbetafeln();
   if (MODULE.tierheim) initTierheim();
+  if (MODULE.ueberraschung) initUeberraschung();
 
   world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
     if (initialSpawn) spielerKommt(player);
@@ -443,7 +443,8 @@ system.run(() => {
     if (istGutschein(itemStack.typeId)) einloesenInHand(p);
     else if (itemStack.typeId === SHOP_ITEM) oeffneShop(p);
     else if (itemStack.typeId === KREDITKARTE) karteBenutzen(p);
-    else if (itemStack.typeId === KOCHLOEFFEL) restaurantMenue(p);
+    else if (itemStack.typeId === KOCHLOEFFEL) kochloeffelBenutzen(p);
+    else if (eiVon(itemStack.typeId)) oeffneEi(p, itemStack.typeId);
     else if (itemStack.typeId === ZEITUNG_ITEM) zeitungBenutzen(p, itemStack);
   });
 

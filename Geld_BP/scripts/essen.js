@@ -5,6 +5,7 @@
 import { ItemStack, Player, system, world } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 import { ESSEN } from "./config.js";
+import { fliege, KEULE } from "./partikel.js";
 import { abbuchen, fehler, fmt, gibItems, gibStack, stand, zeige } from "./konto.js";
 
 const MAX = 16; // pro Bestellung
@@ -45,6 +46,7 @@ async function bestellen(p, x) {
 
 /** Essen ausgeben (auch im Restaurant): Gericht, Getränk, Kerze oder Messer. `name`: eigener Item-Name. */
 export function gibGericht(p, x, anzahl, name, getraenk) {
+  fliege(p, KEULE);
   let rest = anzahl;
   const max = new ItemStack(x.id).maxAmount;
   while (rest > 0) {

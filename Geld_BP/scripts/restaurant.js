@@ -1,6 +1,6 @@
 // Restaurants: Wer den Beruf Restaurantbetreiber kauft, führt ein Lokal. Er legt den Eingang fest, wählt Speisen und Preise und
 // kauft Gerichte für RESTAURANT.einkauf ein. Einkauf und Einnahmen laufen über die Restaurantkasse; Mitarbeiter dürfen
-// nur nachfüllen. Gäste bestellen auf einem Sitzkissen des Lokals oder über Shop → Kaufen → Lokale (mit Teleport).
+// nur nachfüllen. Gäste bestellen auf einem Sitzkissen des Lokals oder über Shop → Lokale (mit Teleport).
 // Das Gesundheitsamt (Amt) und Operatoren schließen Lokale mit Grund und Dauer und stellen Absperrband auf.
 //
 // Speicher (Welt): geld:lokal:<Besitzer-ID> { name, chef: { id, sb, name }, ort: { x, y, z, dim }, mit: [ID], kasse,
@@ -60,7 +60,7 @@ async function menue(p, titel, body, eintraege) {
 
 // ---------- Betreiber und Mitarbeiter ----------
 
-/** /restaurant, Kochlöffel oder Shop: eigenes Lokal und die, in denen man arbeitet. */
+/** /restaurant, Kochlöffel (schleichen) oder Shop: eigenes Lokal und die, in denen man arbeitet. */
 export function restaurantMenue(p, zurueck) {
   if (geldGesperrt(p)) return undefined;
   const e = [];
@@ -70,8 +70,13 @@ export function restaurantMenue(p, zurueck) {
   }
   for (const [id, l] of alle()) if (l.mit.includes(p.id)) e.push([`${l.name}\n§8du arbeitest hier`, () => verwalten(p, id)]);
   if (zurueck) e.push(["§7« Zurück", () => zurueck(p)]);
-  if (e.length === (zurueck ? 1 : 0)) return fehler(p, "Du hast kein Restaurant. Den Beruf gibt es unter Shop → Kaufen → Berufe. Essen gehen: Shop → Kaufen → Lokale.");
+  if (e.length === (zurueck ? 1 : 0)) return fehler(p, "Du hast kein Restaurant. Den Beruf gibt es unter Shop → Kaufen → Berufe. Essen gehen: Shop → Lokale.");
   return menue(p, "§6Restaurant", "Welches Restaurant?", e);
+}
+/** Kochlöffel benutzen: zum eigenen Lokal, schleichen + benutzen = Menü. */
+export function kochloeffelBenutzen(p) {
+  if (p.isSneaking || !lade(p.id)?.ort) return restaurantMenue(p);
+  return hin(p, p.id);
 }
 export const hatRestaurant = (p) => istBetreiber(p) || alle().some(([, l]) => l.mit.includes(p.id));
 
@@ -284,7 +289,7 @@ export function restaurantAufgeben(p) {
 
 // ---------- Gäste ----------
 
-/** Shop → Kaufen → Lokale */
+/** Shop → Lokale */
 export function lokaleMenue(p, zurueck) {
   const liste = alle().filter(([, l]) => l.ort);
   const e = liste.map(([id, l]) => [`${l.name}\n${geschlossen(l) ? "§cgeschlossen" : `§8von ${l.chef.name}`}`, () => lokal(p, id, zurueck)]);

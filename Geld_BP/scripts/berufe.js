@@ -2,6 +2,7 @@
 //   Bankdirektor   Bank-Verwaltung, kann Spielern die Banknutzung verweigern (bank.js)
 //   Richter        Anklagen bearbeiten, Verhandlungen führen (gericht.js), trägt Perücke und Hammer
 //   Bürgermeister  Anträge bearbeiten (antraege.js), trägt den Zylinder (ausstattung.js)
+//   Präsident      wie der Bürgermeister, dazu Staatskasse, Steuer und Staatskredit (praesident.js), trägt Anzug und graue Haare
 //   Weihnachtsmann verschenkt Items aus dem Shop (weihnachten.js), trägt das Kostüm
 //   Journalist     schreibt Zeitungen und verkauft sie (zeitung.js)
 //   Gesundheitsamt schließt Restaurants, stellt Absperrband auf (restaurant.js)
@@ -14,6 +15,7 @@ import { world } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
 import { ADMIN_SCHERZ, GEWERBE, MAKLER, MODULE } from "./config.js";
 import { abbuchen, bekannteSpieler, fehler, fmt, geldGesperrt, istOperator, ladeJson, onlineSpieler, speichereJson, stand, zeige } from "./konto.js";
+import { NAMEN } from "./namen.js";
 import { clanKuerzel } from "./clans.js";
 import { maklerAufgeben } from "./makler.js";
 import { restaurantAufgeben } from "./restaurant.js";
@@ -25,6 +27,7 @@ export const BERUFE = {
   bankdirektor: { name: "Bankdirektor", farbe: "§2" },
   richter: { name: "Richter", farbe: "§d" },
   buergermeister: { name: "Bürgermeister", farbe: "§6" },
+  praesident: { name: NAMEN.praesident, farbe: "§b" },
   weihnachtsmann: { name: "Weihnachtsmann", farbe: "§c" },
   journalist: { name: "Journalist", farbe: "§5" },
   gesundheitsamt: { name: "Gesundheitsamt", farbe: "§4" },
@@ -37,7 +40,9 @@ const alle = () => (berufe ??= ladeJson(world, K_BERUFE));
 
 export const berufVon = (p) => alle()[p.id] ?? "spieler";
 export const istRichter = (p) => berufVon(p) === "richter";
-export const istBuergermeister = (p) => berufVon(p) === "buergermeister";
+export const istPraesident = (p) => berufVon(p) === "praesident";
+/** Der Präsident darf alles, was der Bürgermeister darf. */
+export const istBuergermeister = (p) => berufVon(p) === "buergermeister" || istPraesident(p);
 export const istBankdirektor = (p) => berufVon(p) === "bankdirektor";
 export const istGesundheitsamt = (p) => berufVon(p) === "gesundheitsamt";
 export const istJournalist = (p) => berufVon(p) === "journalist";
@@ -65,7 +70,8 @@ export function zeigeRang(p) {
 /** /job – gibt true zurück, wenn sich etwas geändert hat. */
 export function setzeBeruf(p, ziele, eingabe) {
   if (!Array.isArray(ziele) || ziele.length === 0) return fehler(p, "Spieler nicht gefunden (muss online sein).");
-  const key = String(eingabe).trim().toLowerCase().replace(/ü/g, "ue");
+  const text = String(eingabe).trim().toLowerCase().replace(/ü/g, "ue").replace(/ä/g, "ae");
+  const key = text.startsWith("prae") ? "praesident" : text;
   const b = Object.hasOwn(BERUFE, key) ? BERUFE[key] : undefined;
   if (!b) return fehler(p, `Diesen Beruf gibt es nicht. Möglich: ${Object.values(BERUFE).map((x) => x.name).join(", ")}.`);
   for (const z of ziele) vergebeAmt(z, key);
@@ -90,6 +96,7 @@ const AUFGABE = {
   bankdirektor: "§fDu leitest die Bank: Kredite, Anträge und Banknutzung verweigern. Alles unter §e/bank§f → Bank-Verwaltung. Du bekommst einen Schnurrbart und die Kreditkarte: Automat anklicken = drehen, in der Luft benutzen = zur Bank.",
   richter: "§fDu bearbeitest Anklagen und führst Verhandlungen: §e/gericht§f, §e/gericht eröffnen§f, §e/gericht beenden§f. Du bekommst Perücke und Hammer.",
   buergermeister: "§fDu bearbeitest Anträge mit §e/antraege§f. Für deine Amtszeit bekommst du einen Zylinder.",
+  praesident: "§fDu darfst alles, was der Bürgermeister darf (§e/antraege§f). Dazu mit §e/praesident§f: Geld aus der Staatskasse auszahlen, die Steuer festlegen und der Bank das Leihen beim Staat verbieten. Auszahlungen sehen die Operatoren. Du bekommst Anzug, Krawatte und graue Haare.",
   weihnachtsmann: "§fDu verschenkst Items an andere Spieler: §e/shop§f → Geschenk verschicken. Du bekommst das Kostüm. Trägst du eine Rüstung, liegt es im Inventar.",
   journalist: "§fDu schreibst die Zeitung: §e/zeitung§f → Redaktion. Verkaufspreis und Trinkgeld gehören dir.",
   gesundheitsamt: "§fDu prüfst Restaurants: §e/shop§f → Gesundheitsamt. Du kannst sie mit Grund und Dauer schließen und bekommst dort Absperrband.",
@@ -138,7 +145,7 @@ const nutzen = (g) => {
   if (g.fisch) return `+${fmt(g.fisch)} pro geangeltem Fisch, Fischerhut`;
   if (g === GEWERBE.makler) return `${MAKLER.anteil} % von jedem Verkauf, Hemd und Krawatte`;
   if (g.erz === undefined) return "eigenes Restaurant, Kochmütze und Kochlöffel";
-  return `+${fmt(g.erz)} pro Erz, +${fmt(g.stein)} pro Stein`;
+  return `+${fmt(g.erz)} pro Erz, +${fmt(g.stein)} pro Stein, Grubenhelm`;
 };
 
 export async function berufKaufen(p, zurueck) {

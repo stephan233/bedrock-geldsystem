@@ -11,6 +11,7 @@ export const MODULE = {
   clans: true,
   zeitung: true,
   restaurant: true,
+  ueberraschung: true, // /gluecksstand, Überraschungseier
 };
 
 export const START_GELD = 100; // bekommt jeder neue Spieler einmal
@@ -321,7 +322,7 @@ export const WEIHNACHT = {
 // ---------- Kaufbare Berufe ----------
 // Der Bonus kommt direkt beim Abbauen (abbau.js), nur für natürliche Blöcke.
 export const GEWERBE = {
-  holzfaeller: { name: "Holzfäller", farbe: "§a", preis: 10000, stamm: 7 }, // 9 $ im Shop + 7 $ = 16 $
+  holzfaeller: { name: "Holzfäller", farbe: "§a", preis: 10000, stamm: 4 }, // 9 $ im Shop + 4 $ = 13 $
   minengraeber: { name: "Minengräber", farbe: "§b", preis: 15000, erz: 8, stein: 1 },
   winterdienst: { name: "Winterdienst", farbe: "§f", preis: 7000, schnee: 4 }, // Schnee und Eis, dazu die Wintermütze
   fischer: { name: "Fischer", farbe: "§9", preis: 10000, fisch: 20 }, // pro geangeltem Fisch (fischer.js), dazu der Fischerhut
@@ -336,7 +337,8 @@ export const GERICHT = {
   entschaedigung: 500, // vom Ankläger an jeden Angeklagten, wenn dieser recht bekommt
   maxOffen: 3, // offene Anklagen pro Spieler
   maxAngeklagte: 5, // pro Anklage
-  maxHaft: 120, // Minuten, laufen nur online
+  maxHaft: 20000, // Minecraft-Tage (je 20 Minuten echte Zeit), laufen auch offline
+  besuchMinuten: 10, // so lange dauert ein genehmigter Gefängnisbesuch
   maxSperre: 600, // Minuten ohne Teleportieren und Geldsystem
   maxExil: 600, // Minuten
   exilAbstand: 100000, // Blöcke, um die das Exil in x- und z-Richtung entfernt ist
@@ -350,15 +352,61 @@ export const BANK = {
   kurz: NAMEN.kurz,
   startkapital: 40000000, // Konto der Bank beim ersten Start
   maxKonten: 10, // Konten pro Spieler
-  kontoGebuehr: 100, // Eröffnung, geht an die Staatskasse
+  kontoGebuehr: 100, // Eröffnung, geht an die Bank
   zinsProHundert: 1, // 1 $ je volle 100 $ …
   zinsAlleTage: 10, // … alle 10 Minecraft-Tage, an denen der Spieler online war
   maxAbhebenProTag: 1000000, // pro Konto und Minecraft-Tag, nur am Geldautomaten
   maxKredit: 1000000,
   kreditzinsMax: 10, // Prozent, einmalig beim Aufnehmen; einstellbar in der Bank-Verwaltung (Start: 0)
+  staatFrist: 100, // Geld vom Staat: Minecraft-Tage bis zur Rückzahlung, bis der Präsident etwas anderes festlegt
+  staatFristMax: 100000,
+  staatZinsMax: 50, // Prozent, einmalig beim Leihen (Start: 0)
   kreditFrist: 10000, // Minecraft-Tage bis zur Rückzahlung
   pfandAb: 5, // Pfändung: Items, deren Shop-Preis über diesem Wert liegt
   maxOffeneAntraege: 5, // pro Spieler (Beantragen im Kaufmenü)
+};
+
+// ---------- Überraschungseier ----------
+// chancen in Prozent, der Rest ist leer. Hauptgewinn = Dinge ab 1 Mio. $ und die Sprenkel-Werkzeuge.
+// Wer Preise oder Chancen ändert, muss prüfen: Der Inhalt darf im Schnitt nicht mehr wert sein als das Ei.
+export const UEBERRASCHUNG = {
+  tage: 5, // in so vielen Minecraft-Tagen …
+  max: 10, // … darf ein Spieler so viele Eier kaufen
+  eier: [
+    { preis: 100, chancen: { klein: 22, mittel: 5.5, gut: 0.49, haupt: 0.01 } },
+    { preis: 200, chancen: { klein: 22, mittel: 9, gut: 0.98, haupt: 0.02 } },
+    { preis: 300, chancen: { klein: 22, mittel: 12.5, gut: 1.47, haupt: 0.03 } },
+    { preis: 400, chancen: { klein: 22, mittel: 16, gut: 1.96, haupt: 0.04 } },
+    { preis: 500, chancen: { klein: 22, mittel: 19.5, gut: 2.45, haupt: 0.05 } },
+  ],
+  preise: {
+    haupt: [
+      { id: "minecraft:beacon", n: 1, name: "Leuchtfeuer (Beacon)", bild: "blocks/beacon" },
+      { id: "geld:spitzhacke", n: 1, name: "Sprenkel-Spitzhacke (3 × 3 Blöcke)", bild: "items/geld_spitzhacke" },
+      { id: "geld:axt", n: 1, name: "Sprenkel-Axt (ganzer Baum)", bild: "items/geld_axt" },
+    ],
+    gut: [
+      { id: "minecraft:diamond", n: 5, name: "Diamant", bild: "items/diamond" },
+      { id: "minecraft:netherite_upgrade_smithing_template", n: 1, name: "Netherit-Upgrade", bild: "items/netherite_upgrade_smithing_template" },
+      { id: "geld:kristall", n: 2, name: "Kristall-Gutschein", bild: "items/geld_kristall" },
+      { id: "minecraft:dried_ghast", n: 1, name: "Getrockneter Ghast", bild: "blocks/dried_ghast_state_1_front" },
+    ],
+    mittel: [
+      { id: "minecraft:diamond", n: 1, name: "Diamant", bild: "items/diamond" },
+      { id: "geld:geldbuendel", n: 1, name: "Geldbündel", bild: "items/geld_geldbuendel" },
+      { id: "minecraft:end_crystal", n: 1, name: "Endkristall", bild: "items/end_crystal" },
+      { id: "minecraft:blaze_rod", n: 1, name: "Lohenrute", bild: "items/blaze_rod" },
+      { id: "minecraft:sponge", n: 1, name: "Schwamm", bild: "blocks/sponge" },
+    ],
+    klein: [
+      { id: "minecraft:firework_rocket", n: 5, name: "Feuerwerksrakete", bild: "items/fireworks" },
+      { id: "minecraft:experience_bottle", n: 2, name: "Erfahrungsfläschchen", bild: "items/experience_bottle" },
+      { id: "minecraft:ender_pearl", n: 1, name: "Enderperle", bild: "items/ender_pearl" },
+      { id: "minecraft:gold_ingot", n: 1, name: "Goldbarren", bild: "items/gold_ingot" },
+      { id: "minecraft:cookie", n: 4, name: "Keks", bild: "items/cookie" },
+      { id: "minecraft:slime_ball", n: 2, name: "Schleimball", bild: "items/slimeball" },
+    ],
+  },
 };
 
 // ---------- Clans ----------
